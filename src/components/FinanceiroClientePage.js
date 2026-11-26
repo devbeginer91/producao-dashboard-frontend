@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FiMenu, FiArrowLeft, FiPlus, FiCheckCircle, FiZap, FiDollarSign, FiEdit2, FiRotateCcw } from 'react-icons/fi';
+import { FiMenu, FiArrowLeft, FiPlus, FiCheckCircle, FiZap, FiDollarSign, FiEdit2, FiRotateCcw, FiDownload } from 'react-icons/fi';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import api from '../api';
 import { formatarDataHora } from '../utils';
 import DesenhosVinculadosModal from './DesenhosVinculadosModal';
@@ -39,6 +41,27 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
   // ficam escondidos por padrão — senão pedido antigo de mais de um ano, esquecido sem
   // preço, entope a lista de quem está de fato ativo.
   const [mostrarSemValor, setMostrarSemValor] = useState(false);
+  const [salvandoPrevisao, setSalvandoPrevisao] = useState({});
+
+  // Atualiza o item localmente (pra o input responder na hora) e grava no backend.
+  const salvarNovaPrevisao = async (itemId, valor) => {
+    const atualizarLocal = (novoValor) =>
+      setPedidos((prev) => prev.map((p) => ({
+        ...p,
+        itens: (p.itens || []).map((i) => (i.id === itemId ? { ...i, novaPrevisaoEntrega: novoValor } : i)),
+      })));
+    const anterior = pedidos.flatMap((p) => p.itens || []).find((i) => i.id === itemId)?.novaPrevisaoEntrega || null;
+    atualizarLocal(valor || null);
+    setSalvandoPrevisao((prev) => ({ ...prev, [itemId]: true }));
+    try {
+      await api.put(`/itens-pedidos/${itemId}/nova-previsao`, { novaPrevisaoEntrega: valor || null });
+    } catch (error) {
+      atualizarLocal(anterior);
+      setMensagem('Erro ao salvar nova data de entrega: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setSalvandoPrevisao((prev) => ({ ...prev, [itemId]: false }));
+    }
+  };
 
   const carregar = () => {
     setCarregando(true);
@@ -211,6 +234,41 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
   const itensAtivos = itensAberto.filter((item) => !semValorJaEntregue(item));
   const itensSemValor = itensAberto.filter(semValorJaEntregue);
 
+  const emitirPdfItensAberto = () => {
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(14);
+    doc.text(`Itens em Aberto — ${cliente}`, 14, 16);
+    doc.setFontSize(10);
+    doc.text(`Emitido em ${new Date().toLocaleDateString('pt-BR')}`, 14, 23);
+    doc.text(`Valor em aberto: ${formatarMoeda(valorEmAberto)}`, 14, 29);
+    autoTable(doc, {
+      head: [['Data Entrada', 'OC Cliente', 'OS DCA', 'Item', 'Qtd.', 'Já Faturado', 'Valor', 'Valor Total', 'Saldo', 'Previsão de Entrega', 'Nova Data de Entrega']],
+      body: itensAtivos.map((item) => {
+        const temValor = item.valorUnitario != null;
+        const quantidadeFaturada = item.quantidadeFaturada || 0;
+        const saldo = (item.quantidadePedido || 0) - (item.quantidadeEntregue || 0);
+        return [
+          formatarData(item.dataEntrada),
+          item.ocCliente || '—',
+          item.numeroOS,
+          item.codigoDesenho,
+          item.quantidadePedido,
+          quantidadeFaturada > 0 ? `Parcial (${quantidadeFaturada})` : '—',
+          temValor ? formatarMoeda(item.valorUnitario) : '—',
+          temValor ? formatarMoeda(item.valorUnitario * saldo) : '—',
+          saldo,
+          formatarData(item.previsaoEntrega),
+          formatarData(item.novaPrevisaoEntrega),
+        ];
+      }),
+      startY: 35,
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [71, 85, 105] },
+    });
+    const nomeCliente = String(cliente).replace(/[^\w-]+/g, '_');
+    doc.save(`itens_em_aberto_${nomeCliente}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
   return (
     <>
       <header className="topbar">
@@ -244,7 +302,14 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
             </div>
           </div>
 
-          <h2 className="op-detalhe-titulo secao-titulo">Itens em Aberto</h2>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <h2 className="op-detalhe-titulo secao-titulo">Itens em Aberto</h2>
+            {itensAtivos.length > 0 && (
+              <button type="button" className="btn-editar" onClick={emitirPdfItensAberto} title="Gerar PDF com uma cópia desta tabela">
+                <FiDownload /> Gerar PDF
+              </button>
+            )}
+          </div>
           {itensAtivos.length === 0 ? (
             <p className="pedido-grid-empty">Nenhum item em aberto pra esse cliente.</p>
           ) : (
@@ -261,6 +326,7 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
                   <th>Valor Total</th>
                   <th>Saldo</th>
                   <th>Previsão de Entrega</th>
+                  <th>Nova Data de Entrega</th>
                   <th></th>
                 </tr>
               </thead>
@@ -324,6 +390,16 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
                       <td>{temValor ? formatarMoeda(item.valorUnitario * saldo) : '—'}</td>
                       <td>{saldo}</td>
                       <td>{formatarData(item.previsaoEntrega)}</td>
+                      <td>
+                        <input
+                          type="date"
+                          value={item.novaPrevisaoEntrega || ''}
+                          onChange={(e) => salvarNovaPrevisao(item.id, e.target.value)}
+                          disabled={salvandoPrevisao[item.id]}
+                          aria-label={`Nova data de entrega do item ${item.codigoDesenho}`}
+                          title="Nova data de entrega deste item"
+                        />
+                      </td>
                       <td className="financeiro-acoes-cell">
                         <button
                           type="button"
