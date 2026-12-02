@@ -231,6 +231,9 @@ body {
   height: 100vh;
   z-index: 200;
   border-right: 1px solid var(--sidebar-border);
+  /* O menu rola inteiro numa barra só (antes cada seção tinha a própria rolagem e
+     encolhia demais quando havia muitas seções em tela baixa). */
+  overflow-y: auto;
 }
 
 .sidebar-brand {
@@ -277,8 +280,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
-  overflow-y: auto;
+  flex: none;
+  padding-top: var(--space-xs, 4px);
+  padding-bottom: var(--space-xs, 4px);
 }
 
 .sidebar-nav-title {
@@ -323,6 +327,7 @@ body {
 }
 
 .sidebar-footer {
+  margin-top: auto;
   padding: var(--space-md);
   border-top: 1px solid var(--sidebar-border);
   display: flex;
@@ -3637,4 +3642,99 @@ body {
 .valores-historico ul {
   margin: 4px 0 0;
   padding: 0;
+}
+
+/* ===== Compras ===== */
+.compras-form {
+  margin-bottom: var(--space-lg);
+}
+
+.compras-form-titulo {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 16px;
+}
+
+.compras-campo-largo {
+  grid-column: span 2;
+}
+
+@media (max-width: 600px) {
+  .compras-campo-largo {
+    grid-column: 1 / -1;
+  }
+}
+
+.compras-form textarea,
+.compras-form select {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.compras-form-acoes {
+  grid-column: 1 / -1;
+  flex-direction: row !important;
+  gap: var(--space-sm) !important;
+  flex-wrap: wrap;
+}
+
+.compras-campo-check {
+  grid-column: 1 / -1;
+}
+
+.compras-campo-check label,
+.compras-filtro-inativos {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.compras-filtro-inativos {
+  margin-bottom: var(--space-md);
+}
+
+.compras-vincular {
+  margin-top: var(--space-md);
+}
+
+.compras-linha-clicavel {
+  cursor: pointer;
+}
+
+.compras-linha-clicavel:hover td {
+  background: var(--color-bg);
+}
+
+.compras-linha-inativa td {
+  opacity: 0.6;
+}
+
+.compras-badge-inativo {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-border);
+  color: var(--color-text-muted);
+  vertical-align: middle;
+}
+
+.compras-dica {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.compras-somente-leitura {
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--color-text-muted);
 }

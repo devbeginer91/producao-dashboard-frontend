@@ -1,0 +1,139 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FiMenu, FiPlus, FiSave, FiX, FiBox } from 'react-icons/fi';
+import api from '../../api';
+import CampoBusca, { correspondeBusca } from '../CampoBusca';
+import { CamposFormulario, BadgeInativo, mensagemErro, formatarMoeda, formatarData } from './comprasUtils';
+
+export const CAMPOS_ITEM = [
+  { nome: 'codigo', label: 'Código interno (DCA)', placeholder: 'se tiver' },
+  { nome: 'descricao', label: 'Descrição', obrigatorio: true, largo: true, placeholder: 'Ex.: terminal fêmea 6,3 para cabo 2,5 mm²' },
+  { nome: 'especificacao', label: 'Especificação técnica', tipo: 'textarea', largo: true, placeholder: 'Bitola, cor, material, norma...' },
+  { nome: 'unidade', label: 'Unidade', opcoes: ['Peça', 'Metro', 'Kg', 'Rolo', 'Milheiro'] },
+  { nome: 'categoria', label: 'Categoria', opcoes: ['Terminal', 'Cabo', 'Conector', 'Fita', 'Embalagem'] },
+  { nome: 'ncm', label: 'NCM', placeholder: '0000.00.00', dica: 'Vem na nota fiscal. Ajuda a achar itens parecidos.' },
+];
+
+export const ITEM_VAZIO = { codigo: '', descricao: '', especificacao: '', unidade: '', categoria: '', ncm: '', ativo: true };
+
+const ComprasItensPage = ({ setSidebarOpen }) => {
+  const navigate = useNavigate();
+  const [itens, setItens] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [mensagem, setMensagem] = useState('');
+  const [busca, setBusca] = useState('');
+  const [mostrarInativos, setMostrarInativos] = useState(false);
+  const [novo, setNovo] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    api.get('/compras/itens')
+      .then((r) => setItens(r.data))
+      .catch((e) => setMensagem(mensagemErro('Erro ao carregar itens', e)))
+      .finally(() => setCarregando(false));
+  }, []);
+
+  const salvar = async (e) => {
+    e.preventDefault();
+    setSalvando(true);
+    setMensagem('');
+    try {
+      const { data } = await api.post('/compras/itens', novo);
+      // Abre o item recém-criado pra já vincular os fornecedores.
+      navigate(`/compras/itens/${data.id}`);
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao cadastrar item', error));
+      setSalvando(false);
+    }
+  };
+
+  const visiveis = itens.filter(
+    (i) => (mostrarInativos || i.ativo) && correspondeBusca(busca, [i.descricao, i.codigo, i.especificacao, i.ncm, i.categoria, i.unidade])
+  );
+  const qtdInativos = itens.filter((i) => !i.ativo).length;
+
+  return (
+    <>
+      <header className="topbar">
+        <button className="btn-menu" onClick={() => setSidebarOpen(true)} aria-label="Abrir menu">
+          <FiMenu />
+        </button>
+        <h1><FiBox /> Itens de Compra</h1>
+        {!novo && (
+          <button className="btn-adicionar-pedido" onClick={() => setNovo({ ...ITEM_VAZIO })}>
+            <FiPlus /> Novo item
+          </button>
+        )}
+      </header>
+
+      {mensagem && <p className="erro">{mensagem}</p>}
+
+      {novo && (
+        <form className="chicote-dados-form compras-form" onSubmit={salvar}>
+          <h2 className="compras-form-titulo">Novo item</h2>
+          <CamposFormulario campos={CAMPOS_ITEM} valores={novo} onChange={setNovo} />
+          <div className="compras-form-acoes">
+            <button type="submit" className="btn-submit" disabled={salvando}><FiSave /> {salvando ? 'Salvando...' : 'Salvar e vincular fornecedores'}</button>
+            <button type="button" className="btn-editar" onClick={() => setNovo(null)}><FiX /> Cancelar</button>
+          </div>
+        </form>
+      )}
+
+      <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar por descrição, código, especificação, NCM, categoria..." />
+      {qtdInativos > 0 && (
+        <label className="compras-filtro-inativos">
+          <input type="checkbox" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos ({qtdInativos})
+        </label>
+      )}
+
+      {carregando ? (
+        <p className="loading">Carregando itens...</p>
+      ) : visiveis.length === 0 ? (
+        <p className="pedido-grid-empty">{itens.length === 0 ? 'Nenhum item cadastrado ainda.' : 'Nenhum item encontrado.'}</p>
+      ) : (
+        <table className="tabela-itens">
+          <thead>
+            <tr>
+              <th>Descrição</th>
+              <th>Código</th>
+              <th>Unidade</th>
+              <th>Categoria</th>
+              <th>NCM</th>
+              <th>Último preço</th>
+              <th>Fornecedores</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visiveis.map((i) => (
+              <tr
+                key={i.id}
+                className={`compras-linha-clicavel ${i.ativo ? '' : 'compras-linha-inativa'}`}
+                onClick={() => navigate(`/compras/itens/${i.id}`)}
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/compras/itens/${i.id}`); }}
+              >
+                <td>
+                  <strong>{i.descricao}</strong> <BadgeInativo ativo={i.ativo} />
+                  {i.especificacao && <span className="valores-variacao">{i.especificacao}</span>}
+                </td>
+                <td>{i.codigo || '—'}</td>
+                <td>{i.unidade || '—'}</td>
+                <td>{i.categoria || '—'}</td>
+                <td>{i.ncm || '—'}</td>
+                <td>
+                  {formatarMoeda(i.ultimoPreco)}
+                  {i.dataUltimaCompra && <span className="valores-variacao">{formatarData(i.dataUltimaCompra)}</span>}
+                </td>
+                <td>
+                  {i.qtdFornecedores > 0 ? i.qtdFornecedores : <span className="financeiro-sem-entrega">nenhum</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+};
+
+export default ComprasItensPage;
