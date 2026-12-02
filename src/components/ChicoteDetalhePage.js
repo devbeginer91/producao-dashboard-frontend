@@ -219,6 +219,37 @@ const ChicoteDetalhePage = ({
     }
   };
 
+  // Exclui todas as etapas. Se o chicote tem tempos registrados pelos colaboradores, o
+  // backend responde 409 e pede uma segunda confirmação, porque esse histórico é apagado junto.
+  const [excluindoTodasEtapas, setExcluindoTodasEtapas] = useState(false);
+  const excluirTodasEtapas = async () => {
+    const total = chicote.etapas.length;
+    if (!window.confirm(`Excluir TODAS as ${total} etapa(s) do passo a passo desse chicote? Essa ação não pode ser desfeita.`)) return;
+    setExcluindoTodasEtapas(true);
+    try {
+      let resposta;
+      try {
+        resposta = await api.delete(`/chicotes/${id}/etapas`);
+      } catch (error) {
+        const dados = error.response?.data;
+        if (error.response?.status !== 409 || !dados?.requerConfirmacaoHistorico) throw error;
+        const confirmouHistorico = window.confirm(
+          `ATENÇÃO: esse chicote tem ${dados.totalExecucoes} registro(s) de execução (tempos dos colaboradores) ` +
+          'nessas etapas. Ao excluir as etapas, esse histórico também será APAGADO e some dos relatórios de tempos.\n\n' +
+          'Tem certeza que quer excluir mesmo assim?'
+        );
+        if (!confirmouHistorico) return;
+        resposta = await api.delete(`/chicotes/${id}/etapas`, { params: { incluirHistorico: true } });
+      }
+      setMensagem(`${resposta.data.removidas} etapa(s) excluída(s).`);
+      carregar();
+    } catch (error) {
+      setMensagem('Erro ao excluir etapas: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setExcluindoTodasEtapas(false);
+    }
+  };
+
   const adicionarEtapa = async (e) => {
     e.preventDefault();
     if (!novaEtapa.nome.trim()) {
@@ -370,6 +401,17 @@ const ChicoteDetalhePage = ({
       {chicote.etapas.length > 0 && (
         <button type="button" className="btn-editar chicote-btn-pdf" onClick={emitirPdfEtapas}>
           <FiFileText /> Emitir PDF
+        </button>
+      )}
+      {!somenteLeitura && chicote.etapas.length > 0 && (
+        <button
+          type="button"
+          className="btn-excluir chicote-btn-pdf"
+          onClick={excluirTodasEtapas}
+          disabled={excluindoTodasEtapas}
+          title="Excluir todas as etapas desse chicote"
+        >
+          <FiTrash2 /> {excluindoTodasEtapas ? 'Excluindo...' : 'Excluir todas as etapas'}
         </button>
       )}
       {chicote.etapas.length === 0 && !mostrarFormNovaEtapa && (
