@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle } from 'react-icons/fi';
+import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend } from 'react-icons/fi';
 import api from '../../api';
 import CampoBusca, { correspondeBusca } from '../CampoBusca';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
+import EnviarCotacaoModal from './EnviarCotacaoModal';
 
 export const STATUS_SOLICITACAO = {
   aguardando_cotacao: { rotulo: 'Aguardando cotação', classe: 'compras-status-aguardando' },
@@ -13,6 +14,7 @@ export const STATUS_SOLICITACAO = {
 };
 const ABERTAS = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
 const PODE_CANCELAR = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
+const PODE_ENVIAR_COTACAO = ['aguardando_cotacao', 'em_cotacao'];
 
 const hoje = () => {
   const d = new Date();
@@ -32,6 +34,9 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   const [form, setForm] = useState(null);
   const [buscaItem, setBuscaItem] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // Solicitações que vão no envio de cotação (uma, pelo botão da linha, ou várias marcadas).
+  const [cotacaoAberta, setCotacaoAberta] = useState(null);
+  const [marcadas, setMarcadas] = useState(new Set());
 
   const solicitante = auth?.tipo === 'pcp' ? `${auth.nome || auth.username || 'PCP'} (PCP)` : 'Admin';
 
@@ -99,6 +104,18 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
       (filtroStatus === 'todas' || (filtroStatus === 'abertas' ? ABERTAS.includes(s.status) : s.status === filtroStatus)) &&
       correspondeBusca(busca, [s.itemDescricao, s.itemCodigo, s.solicitante, s.observacoes, STATUS_SOLICITACAO[s.status]?.rotulo])
   );
+
+  const marcaveis = visiveis.filter((s) => PODE_ENVIAR_COTACAO.includes(s.status));
+  const todasMarcadas = marcaveis.length > 0 && marcaveis.every((s) => marcadas.has(s.id));
+  const alternarMarcada = (id) =>
+    setMarcadas((prev) => {
+      const novo = new Set(prev);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  const alternarTodas = () => setMarcadas(todasMarcadas ? new Set() : new Set(marcaveis.map((s) => s.id)));
+  const solicitacoesMarcadas = solicitacoes.filter((s) => marcadas.has(s.id) && PODE_ENVIAR_COTACAO.includes(s.status));
 
   return (
     <>
@@ -211,6 +228,20 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
       </div>
       <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar por item, solicitante, observação..." />
 
+      {solicitacoesMarcadas.length > 0 && (
+        <div className="compras-barra-lote">
+          <span>
+            <strong>{solicitacoesMarcadas.length}</strong> solicitação(ões) marcada(s) — cada fornecedor recebe um e-mail só com os itens dele.
+          </span>
+          <button type="button" className="btn-submit" onClick={() => setCotacaoAberta(solicitacoesMarcadas)}>
+            <FiSend /> Enviar cotação
+          </button>
+          <button type="button" className="btn-editar" onClick={() => setMarcadas(new Set())}>
+            <FiX /> Desmarcar
+          </button>
+        </div>
+      )}
+
       {carregando ? (
         <p className="loading">Carregando solicitações...</p>
       ) : visiveis.length === 0 ? (
@@ -221,6 +252,11 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
         <table className="tabela-itens">
           <thead>
             <tr>
+              <th>
+                {marcaveis.length > 0 && (
+                  <input type="checkbox" checked={todasMarcadas} onChange={alternarTodas} aria-label="Marcar todas pra cotação" title="Marcar todas abertas pra cotação" />
+                )}
+              </th>
               <th>#</th>
               <th>Item</th>
               <th>Quantidade</th>
@@ -236,6 +272,16 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
               const status = STATUS_SOLICITACAO[s.status] || { rotulo: s.status, classe: '' };
               return (
                 <tr key={s.id} className={s.status === 'cancelada' ? 'compras-linha-inativa' : ''}>
+                  <td>
+                    {PODE_ENVIAR_COTACAO.includes(s.status) && (
+                      <input
+                        type="checkbox"
+                        checked={marcadas.has(s.id)}
+                        onChange={() => alternarMarcada(s.id)}
+                        aria-label={`Marcar ${s.itemDescricao} pra cotação`}
+                      />
+                    )}
+                  </td>
                   <td>{s.id}</td>
                   <td>
                     <strong>{s.itemDescricao}</strong>
@@ -258,6 +304,16 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
                     <span className="valores-variacao">{formatarData(s.criadoEm)}</span>
                   </td>
                   <td className="financeiro-acoes-cell">
+                    {PODE_ENVIAR_COTACAO.includes(s.status) && (
+                      <button
+                        type="button"
+                        className="btn-editar compras-btn-cotacao"
+                        onClick={() => setCotacaoAberta([s])}
+                        title={s.status === 'em_cotacao' ? 'Ver envios / mandar pra mais fornecedores' : 'Revisar e enviar a cotação por e-mail'}
+                      >
+                        <FiSend /> {s.status === 'em_cotacao' ? 'Cotação' : 'Enviar cotação'}
+                      </button>
+                    )}
                     {s.status === 'aguardando_cotacao' && (
                       <button type="button" className="btn-editar" onClick={() => abrirEdicao(s)} title="Editar">
                         <FiEdit2 />
@@ -274,6 +330,14 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
             })}
           </tbody>
         </table>
+      )}
+
+      {cotacaoAberta && (
+        <EnviarCotacaoModal
+          solicitacoes={cotacaoAberta}
+          onClose={() => setCotacaoAberta(null)}
+          onEnviado={() => { setMarcadas(new Set()); carregar(); }}
+        />
       )}
     </>
   );
