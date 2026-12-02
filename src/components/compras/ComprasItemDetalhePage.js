@@ -115,6 +115,39 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
         </div>
       </form>
 
+      <h2 className="op-detalhe-titulo secao-titulo">Histórico de preço</h2>
+      {(item.historicoPrecos || []).length === 0 ? (
+        <p className="pedido-grid-empty">Sem compras registradas ainda. O histórico é preenchido pela importação de XML das notas.</p>
+      ) : (
+        <table className="tabela-itens">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Fornecedor</th>
+              <th>NF</th>
+              <th>Quantidade</th>
+              <th>Valor unit.</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {item.historicoPrecos.map((h, i) => (
+              <tr key={i}>
+                <td>{formatarData(h.dataCompra)}</td>
+                <td>
+                  {h.fornecedor || '—'}
+                  {h.descricaoNaNota && <span className="valores-variacao">{h.descricaoNaNota}</span>}
+                </td>
+                <td>{h.notaNumero || '—'}</td>
+                <td>{h.quantidade} {h.unidade}</td>
+                <td><strong>{formatarMoeda(h.valorUnitario)}</strong></td>
+                <td>{formatarMoeda(h.valorTotal)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
       <h2 className="op-detalhe-titulo secao-titulo">Fornecedores desse item</h2>
       <p className="import-desenhos-instrucoes">
         São esses fornecedores que vão receber o e-mail de cotação quando houver uma solicitação de compra desse item.

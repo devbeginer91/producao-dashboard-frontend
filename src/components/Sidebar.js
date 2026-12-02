@@ -169,6 +169,9 @@ const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarAp
             <button className="sidebar-nav-item" onClick={() => irPara('/compras/fornecedores')}>
               <FiTruck /> <span>Fornecedores</span>
             </button>
+            <button className="sidebar-nav-item" onClick={() => irPara('/compras/importar-xml')}>
+              <FiFileText /> <span>Importar XML de Notas</span>
+            </button>
           </nav>
         )}
 

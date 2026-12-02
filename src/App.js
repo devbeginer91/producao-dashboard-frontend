@@ -26,6 +26,7 @@ import FinanceiroValoresPage from './components/FinanceiroValoresPage';
 import ComprasItensPage from './components/compras/ComprasItensPage';
 import ComprasItemDetalhePage from './components/compras/ComprasItemDetalhePage';
 import ComprasFornecedoresPage from './components/compras/ComprasFornecedoresPage';
+import ComprasImportarXmlPage from './components/compras/ComprasImportarXmlPage';
 import ColaboradorPage from './components/ColaboradorPage';
 import Login from './components/Login';
 import LoginPCP from './components/LoginPCP';
@@ -722,6 +723,10 @@ function App() {
           <Route
             path="/compras/fornecedores"
             element={isAdmin ? <ComprasFornecedoresPage setSidebarOpen={setSidebarOpen} /> : <Navigate to="/" />}
+          />
+          <Route
+            path="/compras/importar-xml"
+            element={isAdmin ? <ComprasImportarXmlPage setSidebarOpen={setSidebarOpen} /> : <Navigate to="/" />}
           />
         </Route>
       </Routes>

@@ -3738,3 +3738,65 @@ body {
   font-size: 14px;
   color: var(--color-text-muted);
 }
+
+/* Compras: importação de XML */
+.compras-nota {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  margin-bottom: var(--space-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.compras-nota-cabecalho {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-sm) var(--space-lg);
+  margin-bottom: var(--space-md);
+  font-size: 14px;
+}
+
+.compras-nota-aviso {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.compras-produto-novo td {
+  background: rgba(234, 179, 8, 0.08);
+}
+
+.compras-select-acao {
+  max-width: 320px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.compras-importar-acoes {
+  display: flex;
+  margin-bottom: var(--space-xl);
+}
+
+.compras-resultado {
+  margin: 0 0 var(--space-lg);
+}
+
+.compras-resultado-linha {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.compras-resultado-importada svg {
+  color: var(--color-success);
+}
+
+.compras-resultado-erro svg {
+  color: var(--color-danger);
+}
