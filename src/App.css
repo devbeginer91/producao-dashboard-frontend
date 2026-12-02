@@ -3596,3 +3596,45 @@ body {
 .relatorio-periodo-tabela {
   overflow-x: auto;
 }
+
+/* Botão "x" pra limpar o CampoBusca */
+.campo-busca-limpar {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+}
+
+.campo-busca-limpar:hover {
+  color: var(--color-text);
+}
+
+/* Tabela de valores dos chicotes (Financeiro) */
+.valores-cliente {
+  margin-bottom: var(--space-xl);
+}
+
+.valores-variacao {
+  display: block;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.valores-historico {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.valores-historico li {
+  list-style: none;
+}
+
+.valores-historico ul {
+  margin: 4px 0 0;
+  padding: 0;
+}

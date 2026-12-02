@@ -7,6 +7,7 @@ import api from '../api';
 import { formatarDataHora } from '../utils';
 import DesenhosVinculadosModal from './DesenhosVinculadosModal';
 import OsCardModal from './OsCardModal';
+import CampoBusca, { correspondeBusca } from './CampoBusca';
 
 const formatarData = (data) => {
   if (!data || typeof data !== 'string' || data.includes('undefined')) {
@@ -42,6 +43,7 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
   // preço, entope a lista de quem está de fato ativo.
   const [mostrarSemValor, setMostrarSemValor] = useState(false);
   const [salvandoPrevisao, setSalvandoPrevisao] = useState({});
+  const [busca, setBusca] = useState('');
 
   // Atualiza o item localmente (pra o input responder na hora) e grava no backend.
   const salvarNovaPrevisao = async (itemId, valor) => {
@@ -85,8 +87,17 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
   useEffect(() => {
     carregar();
     setItensFaturados(null);
+    setBusca('');
     // eslint-disable-next-line
   }, [cliente]);
+
+  // Ao buscar, carrega também os itens faturados (se ainda não carregou) pra busca cobrir tudo.
+  useEffect(() => {
+    if (busca.trim() && itensFaturados === null && !carregandoFaturados) {
+      carregarFaturados();
+    }
+    // eslint-disable-next-line
+  }, [busca]);
 
   // O formulário de pedido (Cadastrar/Editar) vive fora dessa página; ao fechar o drawer,
   // recarrega pra refletir o que acabou de ser salvo (a OS pode já existir, ter sido editada, etc).
@@ -231,8 +242,25 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
 
   const semValorJaEntregue = (item) =>
     item.valorUnitario == null && (item.quantidadePedido || 0) - (item.quantidadeEntregue || 0) <= 0;
-  const itensAtivos = itensAberto.filter((item) => !semValorJaEntregue(item));
-  const itensSemValor = itensAberto.filter(semValorJaEntregue);
+  // Busca: compara com OS, OC, item, datas, quantidades e valores da linha.
+  const camposBusca = (item) => [
+    item.numeroOS,
+    item.ocCliente,
+    item.codigoDesenho,
+    formatarData(item.dataEntrada),
+    formatarData(item.previsaoEntrega),
+    formatarData(item.novaPrevisaoEntrega),
+    item.dataFaturamento ? formatarDataHora(item.dataFaturamento) : '',
+    item.quantidadePedido,
+    item.valorUnitario != null ? formatarMoeda(item.valorUnitario) : '',
+    item.valorFaturado != null ? formatarMoeda(item.valorFaturado) : '',
+  ];
+  const passaBusca = (item) => correspondeBusca(busca, camposBusca(item));
+  const buscando = busca.trim() !== '';
+
+  const itensAtivos = itensAberto.filter((item) => !semValorJaEntregue(item) && passaBusca(item));
+  const itensSemValor = itensAberto.filter((item) => semValorJaEntregue(item) && passaBusca(item));
+  const itensFaturadosVisiveis = itensFaturados === null ? null : itensFaturados.filter(passaBusca);
 
   const emitirPdfItensAberto = () => {
     const doc = new jsPDF({ orientation: 'landscape' });
@@ -302,8 +330,14 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
             </div>
           </div>
 
+          <CampoBusca
+            valor={busca}
+            onChange={setBusca}
+            placeholder="Buscar por OS, OC, item, data ou valor..."
+          />
+
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <h2 className="op-detalhe-titulo secao-titulo">Itens em Aberto</h2>
+            <h2 className="op-detalhe-titulo secao-titulo">Itens em Aberto{buscando && ` (${itensAtivos.length})`}</h2>
             {itensAtivos.length > 0 && (
               <button type="button" className="btn-editar" onClick={emitirPdfItensAberto} title="Gerar PDF com uma cópia desta tabela">
                 <FiDownload /> Gerar PDF
@@ -311,7 +345,9 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
             )}
           </div>
           {itensAtivos.length === 0 ? (
-            <p className="pedido-grid-empty">Nenhum item em aberto pra esse cliente.</p>
+            <p className="pedido-grid-empty">
+              {buscando ? 'Nenhum item em aberto encontrado com essa busca.' : 'Nenhum item em aberto pra esse cliente.'}
+            </p>
           ) : (
             <table className="tabela-itens">
               <thead>
@@ -441,9 +477,9 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
                 className="btn-editar"
                 onClick={() => setMostrarSemValor((v) => !v)}
               >
-                {mostrarSemValor ? 'Ocultar' : 'Ver'} itens já entregues sem valor ({itensSemValor.length})
+                {mostrarSemValor || buscando ? 'Ocultar' : 'Ver'} itens já entregues sem valor ({itensSemValor.length})
               </button>
-              {mostrarSemValor && (
+              {(mostrarSemValor || buscando) && (
                 <table className="tabela-itens">
                   <thead>
                     <tr>
@@ -496,13 +532,17 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
             </>
           )}
 
-          <h2 className="op-detalhe-titulo secao-titulo">Itens Faturados</h2>
-          {itensFaturados === null ? (
+          <h2 className="op-detalhe-titulo secao-titulo">
+            Itens Faturados{buscando && itensFaturadosVisiveis && ` (${itensFaturadosVisiveis.length})`}
+          </h2>
+          {itensFaturadosVisiveis === null ? (
             <button type="button" className="btn-editar" onClick={carregarFaturados} disabled={carregandoFaturados}>
               {carregandoFaturados ? 'Carregando...' : 'Ver itens faturados'}
             </button>
-          ) : itensFaturados.length === 0 ? (
-            <p className="pedido-grid-empty">Nenhum item faturado ainda.</p>
+          ) : itensFaturadosVisiveis.length === 0 ? (
+            <p className="pedido-grid-empty">
+              {buscando ? 'Nenhum item faturado encontrado com essa busca.' : 'Nenhum item faturado ainda.'}
+            </p>
           ) : (
             <table className="tabela-itens">
               <thead>
@@ -520,7 +560,7 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
                 </tr>
               </thead>
               <tbody>
-                {itensFaturados.map((item, idx) => (
+                {itensFaturadosVisiveis.map((item, idx) => (
                   <tr key={item.id}>
                     <td>{formatarData(item.dataEntrada)}</td>
                     <td>{item.ocCliente || '—'}</td>
@@ -561,7 +601,7 @@ const FinanceiroClientePage = ({ setSidebarOpen, mostrarFormulario, setMostrarFo
                         <FiRotateCcw /> {desfazendo[item.id] ? 'Desfazendo...' : 'Desfazer'}
                       </button>
                       {/* Botão da OS inteira só na primeira linha dela, pra não repetir em todas. */}
-                      {itensFaturados.findIndex((i) => i.pedidoId === item.pedidoId) === idx && (
+                      {itensFaturadosVisiveis.findIndex((i) => i.pedidoId === item.pedidoId) === idx && (
                         <button
                           type="button"
                           className="btn-excluir financeiro-btn-faturar financeiro-btn-faturar-os"

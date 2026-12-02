@@ -22,6 +22,7 @@ import RelatorioChicoteDetalhePage from './components/RelatorioChicoteDetalhePag
 import FinanceiroPage from './components/FinanceiroPage';
 import FinanceiroClientePage from './components/FinanceiroClientePage';
 import FinanceiroRelatorioPage from './components/FinanceiroRelatorioPage';
+import FinanceiroValoresPage from './components/FinanceiroValoresPage';
 import ColaboradorPage from './components/ColaboradorPage';
 import Login from './components/Login';
 import LoginPCP from './components/LoginPCP';
@@ -702,6 +703,10 @@ function App() {
           <Route
             path="/financeiro-relatorio"
             element={isAdmin ? <FinanceiroRelatorioPage setSidebarOpen={setSidebarOpen} /> : <Navigate to="/" />}
+          />
+          <Route
+            path="/financeiro-valores"
+            element={isAdmin ? <FinanceiroValoresPage setSidebarOpen={setSidebarOpen} /> : <Navigate to="/" />}
           />
         </Route>
       </Routes>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiInbox, FiClock, FiCheckCircle, FiFileText, FiUpload, FiStar, FiZap, FiActivity, FiLogOut, FiX, FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertCircle, FiRefreshCw, FiXCircle } from 'react-icons/fi';
+import { FiInbox, FiClock, FiCheckCircle, FiFileText, FiUpload, FiStar, FiZap, FiActivity, FiLogOut, FiX, FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertCircle, FiRefreshCw, FiXCircle, FiTag } from 'react-icons/fi';
 
 const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarApp, isOpen, onClose }) => {
   const navigate = useNavigate();
@@ -81,6 +81,11 @@ const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarAp
     onClose();
   };
 
+  const irParaValoresChicotes = () => {
+    navigate('/financeiro-valores');
+    onClose();
+  };
+
   return (
     <>
       <div
@@ -143,6 +148,9 @@ const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarAp
             </button>
             <button className="sidebar-nav-item" onClick={irParaRelatorioFaturamento}>
               <FiBarChart2 /> <span>Relatório de Faturamento</span>
+            </button>
+            <button className="sidebar-nav-item" onClick={irParaValoresChicotes}>
+              <FiTag /> <span>Valores dos Chicotes</span>
             </button>
           </nav>
         )}
