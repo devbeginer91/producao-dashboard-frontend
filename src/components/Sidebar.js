@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiInbox, FiClock, FiCheckCircle, FiFileText, FiUpload, FiStar, FiZap, FiActivity, FiLogOut, FiX, FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertCircle, FiRefreshCw, FiXCircle, FiTag, FiBox, FiTruck } from 'react-icons/fi';
+import { FiInbox, FiClock, FiCheckCircle, FiFileText, FiUpload, FiStar, FiZap, FiActivity, FiLogOut, FiX, FiUsers, FiTrendingUp, FiDollarSign, FiBarChart2, FiAlertCircle, FiRefreshCw, FiXCircle, FiTag, FiBox, FiTruck, FiShoppingCart } from 'react-icons/fi';
 
 const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarApp, isOpen, onClose }) => {
   const navigate = useNavigate();
@@ -160,20 +160,26 @@ const Sidebar = ({ isAdmin, counts, onNavigateAndamento, onLogout, onReiniciarAp
           </nav>
         )}
 
-        {isAdmin && (
-          <nav className="sidebar-nav">
-            <span className="sidebar-nav-title">Compras</span>
-            <button className="sidebar-nav-item" onClick={() => irPara('/compras/itens')}>
-              <FiBox /> <span>Itens</span>
-            </button>
-            <button className="sidebar-nav-item" onClick={() => irPara('/compras/fornecedores')}>
-              <FiTruck /> <span>Fornecedores</span>
-            </button>
-            <button className="sidebar-nav-item" onClick={() => irPara('/compras/importar-xml')}>
-              <FiFileText /> <span>Importar XML de Notas</span>
-            </button>
-          </nav>
-        )}
+        {/* Compras: o PCP vê só as Solicitações; cadastros e importação ficam com o admin. */}
+        <nav className="sidebar-nav">
+          <span className="sidebar-nav-title">Compras</span>
+          <button className="sidebar-nav-item" onClick={() => irPara('/compras/solicitacoes')}>
+            <FiShoppingCart /> <span>Solicitações de Compra</span>
+          </button>
+          {isAdmin && (
+            <>
+              <button className="sidebar-nav-item" onClick={() => irPara('/compras/itens')}>
+                <FiBox /> <span>Itens</span>
+              </button>
+              <button className="sidebar-nav-item" onClick={() => irPara('/compras/fornecedores')}>
+                <FiTruck /> <span>Fornecedores</span>
+              </button>
+              <button className="sidebar-nav-item" onClick={() => irPara('/compras/importar-xml')}>
+                <FiFileText /> <span>Importar XML de Notas</span>
+              </button>
+            </>
+          )}
+        </nav>
 
         <nav className="sidebar-nav">
           <span className="sidebar-nav-title">Relatórios</span>

@@ -27,6 +27,7 @@ import ComprasItensPage from './components/compras/ComprasItensPage';
 import ComprasItemDetalhePage from './components/compras/ComprasItemDetalhePage';
 import ComprasFornecedoresPage from './components/compras/ComprasFornecedoresPage';
 import ComprasImportarXmlPage from './components/compras/ComprasImportarXmlPage';
+import ComprasSolicitacoesPage from './components/compras/ComprasSolicitacoesPage';
 import ColaboradorPage from './components/ColaboradorPage';
 import Login from './components/Login';
 import LoginPCP from './components/LoginPCP';
@@ -727,6 +728,11 @@ function App() {
           <Route
             path="/compras/importar-xml"
             element={isAdmin ? <ComprasImportarXmlPage setSidebarOpen={setSidebarOpen} /> : <Navigate to="/" />}
+          />
+          {/* Solicitações: admin E pcp (as rotas deste Layout já exigem um dos dois logados). */}
+          <Route
+            path="/compras/solicitacoes"
+            element={<ComprasSolicitacoesPage setSidebarOpen={setSidebarOpen} auth={auth} isAdmin={isAdmin} />}
           />
         </Route>
       </Routes>
