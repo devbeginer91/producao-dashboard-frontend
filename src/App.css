@@ -26,6 +26,8 @@ body {
   top: 16px;
   right: 20px;
   z-index: 1500;
+  display: flex;
+  gap: 8px;
 }
 
 .notificacoes-sino-botao {
@@ -346,6 +348,8 @@ body {
   align-items: center;
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
+  /* espaço pros botões fixos de atualizar + notificações no canto superior direito */
+  padding-right: 80px;
 }
 
 .topbar h1 {
@@ -1844,6 +1848,7 @@ body {
 
   .topbar {
     flex-wrap: wrap;
+    padding-right: 96px;
   }
 
   .topbar h1 {

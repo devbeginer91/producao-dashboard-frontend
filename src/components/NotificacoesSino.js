@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiBell, FiX, FiSmartphone } from 'react-icons/fi';
+import { FiBell, FiX, FiSmartphone, FiRefreshCw } from 'react-icons/fi';
 import api from '../api';
 import { formatarDataHora } from '../utils';
 import { suportaPush, obterInscricaoAtual, ativarPush, desativarPush } from '../pushNotifications';
@@ -94,6 +94,14 @@ const NotificacoesSino = () => {
   return (
     <>
       <div className="notificacoes-sino-container" ref={containerRef}>
+        <button
+          className="notificacoes-sino-botao"
+          onClick={() => window.location.reload()}
+          aria-label="Atualizar página"
+          title="Atualizar página"
+        >
+          <FiRefreshCw />
+        </button>
         <button className="notificacoes-sino-botao" onClick={() => setAberto((v) => !v)} aria-label="Notificações">
           <FiBell />
           {notificacoes.length > 0 && (

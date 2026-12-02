@@ -276,6 +276,15 @@ const ModalPesoVolume = ({
                           max={quantidadeRestante}
                           disabled={quantidadeRestante <= 0}
                         />
+                        <button
+                          type="button"
+                          className="btn-qtd-total"
+                          onClick={() => handleQuantidadeChange(index, String(quantidadeRestante))}
+                          disabled={quantidadeRestante <= 0}
+                          title={`Preencher com o total que falta entregar (${quantidadeRestante})`}
+                        >
+                          <FiCheckCircle /> Total
+                        </button>
                       </div>
                     </div>
                   );

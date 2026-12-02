@@ -181,6 +181,7 @@ const ImportarDesenhosTab = () => {
   const [importandoAvulsos, setImportandoAvulsos] = useState(false);
   const [resultadoAvulsos, setResultadoAvulsos] = useState(null);
   const [mensagemAvulsos, setMensagemAvulsos] = useState('');
+  const [progressoAvulsos, setProgressoAvulsos] = useState(null);
 
   useEffect(() => {
     api.get('/chicotes/clientes').then((r) => setClientesExistentes(r.data)).catch(() => setClientesExistentes([]));
@@ -217,6 +218,27 @@ const ImportarDesenhosTab = () => {
     setMensagemAvulsos('');
   };
 
+  // Envia um arquivo por requisição. Se a conexão cair (servidor do Render acordando/reiniciando,
+  // rede oscilando), tenta de novo sozinho — assim uma falha não derruba o lote inteiro.
+  const enviarArquivoComRetentativa = async (file, aoTentarDeNovo) => {
+    const esperas = [3000, 8000, 15000, 25000];
+    for (let tentativa = 0; ; tentativa += 1) {
+      try {
+        const formData = new FormData();
+        formData.append('arquivos', file);
+        if (clienteAvulso) formData.append('cliente', clienteAvulso);
+        const response = await api.post('/desenhos/importar-arquivos', formData);
+        return response.data;
+      } catch (error) {
+        const status = error.response?.status;
+        const falhaTemporaria = !error.response || [502, 503, 504].includes(status);
+        if (!falhaTemporaria || tentativa >= esperas.length) throw error;
+        aoTentarDeNovo(tentativa + 2, esperas.length + 1);
+        await new Promise((resolve) => setTimeout(resolve, esperas[tentativa]));
+      }
+    }
+  };
+
   const importarAvulsos = async () => {
     if (arquivosAvulsos.length === 0) {
       setMensagemAvulsos('Selecione ao menos um arquivo (PDF ou outro formato).');
@@ -224,18 +246,40 @@ const ImportarDesenhosTab = () => {
     }
     setImportandoAvulsos(true);
     setMensagemAvulsos('');
-    try {
-      const formData = new FormData();
-      arquivosAvulsos.forEach((file) => formData.append('arquivos', file));
-      if (clienteAvulso) formData.append('cliente', clienteAvulso);
-      const response = await api.post('/desenhos/importar-arquivos', formData);
-      setResultadoAvulsos(response.data);
-      setArquivosAvulsos([]);
-    } catch (error) {
-      setMensagemAvulsos('Erro ao importar arquivos: ' + (error.response?.data?.message || error.message));
-    } finally {
-      setImportandoAvulsos(false);
+    setResultadoAvulsos(null);
+
+    const total = arquivosAvulsos.length;
+    const acumulado = { totalArquivos: total, importados: 0, vinculados: 0, semVinculo: 0, arquivosSemVinculo: [] };
+    const falhas = [];
+
+    for (let i = 0; i < total; i += 1) {
+      const file = arquivosAvulsos[i];
+      setProgressoAvulsos({ atual: i + 1, total, nome: file.name, tentativa: 1, maxTentativas: 1 });
+      try {
+        const data = await enviarArquivoComRetentativa(file, (tentativa, maxTentativas) =>
+          setProgressoAvulsos({ atual: i + 1, total, nome: file.name, tentativa, maxTentativas })
+        );
+        acumulado.importados += data.importados || 0;
+        acumulado.vinculados += data.vinculados || 0;
+        acumulado.semVinculo += data.semVinculo || 0;
+        acumulado.arquivosSemVinculo.push(...(data.arquivosSemVinculo || []));
+      } catch (error) {
+        falhas.push({ file, motivo: error.response?.data?.message || error.message });
+      }
     }
+
+    setProgressoAvulsos(null);
+    setResultadoAvulsos(acumulado);
+    // Mantém selecionados só os que falharam, pra dar pra reenviar com um clique.
+    setArquivosAvulsos(falhas.map((f) => f.file));
+    if (falhas.length > 0) {
+      setMensagemAvulsos(
+        `${falhas.length} de ${total} arquivo(s) não foram enviados: ` +
+          falhas.map((f) => `${f.file.name} (${f.motivo})`).join('; ') +
+          '. Eles continuam selecionados — clique em "Importar arquivo(s)" pra tentar de novo.'
+      );
+    }
+    setImportandoAvulsos(false);
   };
 
   return (
@@ -342,6 +386,14 @@ const ImportarDesenhosTab = () => {
           {importandoAvulsos ? 'Importando...' : 'Importar arquivo(s)'}
         </button>
       </div>
+
+      {progressoAvulsos && (
+        <p className="import-desenhos-instrucoes">
+          Enviando {progressoAvulsos.atual} de {progressoAvulsos.total}: <code>{progressoAvulsos.nome}</code>
+          {progressoAvulsos.tentativa > 1 &&
+            ` — conexão caiu, tentando de novo (tentativa ${progressoAvulsos.tentativa} de ${progressoAvulsos.maxTentativas})...`}
+        </p>
+      )}
 
       {resultadoAvulsos && (
         <>
