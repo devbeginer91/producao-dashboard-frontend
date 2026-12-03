@@ -19,6 +19,19 @@ const impostosTexto = (l) => {
 };
 const temImpostoPorFora = (l) => l.precoFinalUnitario != null && l.precoUnitario != null && l.precoFinalUnitario !== l.precoUnitario;
 
+// Unidades que são um múltiplo fixo de peças: dá pra mostrar o preço por peça também.
+// Metro/rolo/caixa ficam de fora (rolo não tem tamanho fixo).
+const pecasPorUnidade = (unidade) => {
+  const u = String(unidade || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/^(milheiro|mil|mi|mlh)\.?$/.test(u)) return 1000;
+  if (/^(cento|cto|ct)\.?$/.test(u)) return 100;
+  if (/^(duzia|dz)\.?$/.test(u)) return 12;
+  return null;
+};
+const moedaPeca = (v) =>
+  v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 6 });
+const mesmaUnidade = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
 const prazoTexto = (d) => (d == null ? '—' : d === 0 ? 'Pronta entrega' : `${d} dia${d === 1 ? '' : 's'}`);
 
 // Comparativo de UMA solicitação: uma linha por fornecedor que recebeu a cotação, com o que a IA
@@ -29,6 +42,7 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
   const [editando, setEditando] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [email, setEmail] = useState(null);
+  const [porPeca, setPorPeca] = useState(false);
 
   const carregar = () =>
     api.get(`/compras/solicitacoes/${solicitacao.id}/comparativo`)
@@ -75,6 +89,11 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
       .catch((e) => setMensagem(mensagemErro('Erro ao abrir e-mail', e)));
 
   const s = dados?.solicitacao;
+  const fator = pecasPorUnidade(s?.unidade);
+  const mostrandoPeca = Boolean(fator && porPeca);
+  // Só a exibição muda; o total continua o mesmo.
+  const preco = (v) => (mostrandoPeca ? moedaPeca(v == null ? null : v / fator) : formatarMoeda(v));
+  const rotuloUnidade = mostrandoPeca ? 'peça' : s?.unidade || 'unidade';
 
   return (
     <div className="modal-overlay" onClick={salvando ? undefined : onClose}>
@@ -83,8 +102,15 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
         {s && (
           <p>
             <strong>{s.itemDescricao}</strong> · {formatarQtd(s.quantidade)} {s.unidade} · até {formatarData(s.dataNecessidade)}
-            {s.ultimoPreco != null && <span className="valores-variacao">Último preço pago: {formatarMoeda(s.ultimoPreco)}</span>}
+            {s.ultimoPreco != null && <span className="valores-variacao">Último preço pago: {preco(s.ultimoPreco)} / {rotuloUnidade}</span>}
           </p>
+        )}
+        {fator && (
+          <div className="compras-filtros-linha" role="group" aria-label="Unidade do preço">
+            <span>Mostrar preço por:</span>{' '}
+            <button type="button" className={porPeca ? 'btn-editar' : 'btn-submit'} onClick={() => setPorPeca(false)}>{s.unidade}</button>{' '}
+            <button type="button" className={porPeca ? 'btn-submit' : 'btn-editar'} onClick={() => setPorPeca(true)}>Peça</button>
+          </div>
         )}
         {mensagem && <p className="erro">{mensagem}</p>}
         {!dados && !mensagem && <p className="loading">Carregando...</p>}
@@ -97,7 +123,7 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
               <thead>
                 <tr>
                   <th>Fornecedor</th>
-                  <th>Preço unit.</th>
+                  <th>Preço / {rotuloUnidade}</th>
                   <th>Total (c/ impostos)</th>
                   <th>Prazo</th>
                   <th>Condições</th>
@@ -121,7 +147,7 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                       {emEdicao ? (
                         <>
                           <td>
-                            <input type="text" inputMode="decimal" placeholder="R$" value={editando.precoUnitario}
+                            <input type="text" inputMode="decimal" placeholder={`R$ / ${s?.unidade || 'un'}`} value={editando.precoUnitario}
                               onChange={(e) => setEditando({ ...editando, precoUnitario: e.target.value })} aria-label="Preço unitário" />
                           </td>
                           <td>
@@ -162,10 +188,13 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                       ) : (
                         <>
                           <td>
-                            {l.disponivel === false ? 'Não tem' : formatarMoeda(l.precoUnitario)}
+                            {l.disponivel === false ? 'Não tem' : preco(l.precoUnitario)}
                             {l.disponivel !== false && impostosTexto(l) && <span className="valores-variacao">{impostosTexto(l)}</span>}
                             {l.disponivel !== false && temImpostoPorFora(l) && (
-                              <span className="valores-variacao"><strong>Com impostos: {formatarMoeda(l.precoFinalUnitario)}</strong></span>
+                              <span className="valores-variacao"><strong>Com impostos: {preco(l.precoFinalUnitario)}</strong></span>
+                            )}
+                            {l.disponivel !== false && l.precoCotado != null && l.unidadeCotada && !mesmaUnidade(l.unidadeCotada, s.unidade) && (
+                              <span className="valores-variacao">cotado: {moedaPeca(l.precoCotado)} / {l.unidadeCotada}</span>
                             )}
                             {dados.melhorPreco === l.cotacaoId && (
                               <span className="compras-status compras-status-cotada"><FiAward /> Menor preço</span>
