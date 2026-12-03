@@ -4,6 +4,21 @@ import api from '../../api';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 
 const formatarQtd = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const pct = (n) => `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+// Só aparece quando o fornecedor falou de imposto: "+ 9% IPI", "IPI incluso", "+ ST R$ 1,20"...
+const impostosTexto = (l) => {
+  const partes = [];
+  if (l.ipiPercentual != null || l.ipiIncluso != null) {
+    partes.push(l.ipiIncluso === true ? `IPI incluso${l.ipiPercentual ? ` (${pct(l.ipiPercentual)})` : ''}` : `+ ${pct(l.ipiPercentual)} IPI`);
+  }
+  if (l.icmsStPercentual != null || l.icmsStValorUnitario != null || l.icmsStIncluso != null) {
+    const valor = l.icmsStValorUnitario != null ? formatarMoeda(l.icmsStValorUnitario) : l.icmsStPercentual != null ? pct(l.icmsStPercentual) : '';
+    partes.push(l.icmsStIncluso === true ? `ST inclusa${valor ? ` (${valor})` : ''}` : `+ ${valor} ST`);
+  }
+  return partes.join(' · ');
+};
+const temImpostoPorFora = (l) => l.precoFinalUnitario != null && l.precoUnitario != null && l.precoFinalUnitario !== l.precoUnitario;
+
 const prazoTexto = (d) => (d == null ? '—' : d === 0 ? 'Pronta entrega' : `${d} dia${d === 1 ? '' : 's'}`);
 
 // Comparativo de UMA solicitação: uma linha por fornecedor que recebeu a cotação, com o que a IA
@@ -32,6 +47,11 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
       prazoEntregaDias: l.prazoEntregaDias == null ? '' : String(l.prazoEntregaDias),
       disponivel: l.disponivel !== false,
       observacao: l.observacao || '',
+      ipiPercentual: l.ipiPercentual == null ? '' : String(l.ipiPercentual).replace('.', ','),
+      ipiIncluso: l.ipiIncluso === true,
+      icmsStValorUnitario: l.icmsStValorUnitario == null ? '' : String(l.icmsStValorUnitario).replace('.', ','),
+      icmsStPercentual: l.icmsStPercentual == null ? '' : String(l.icmsStPercentual).replace('.', ','),
+      icmsStIncluso: l.icmsStIncluso === true,
     });
 
   const salvar = async () => {
@@ -78,7 +98,7 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                 <tr>
                   <th>Fornecedor</th>
                   <th>Preço unit.</th>
-                  <th>Total</th>
+                  <th>Total (c/ impostos)</th>
                   <th>Prazo</th>
                   <th>Condições</th>
                   <th>Observação</th>
@@ -104,7 +124,22 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                             <input type="text" inputMode="decimal" placeholder="R$" value={editando.precoUnitario}
                               onChange={(e) => setEditando({ ...editando, precoUnitario: e.target.value })} aria-label="Preço unitário" />
                           </td>
-                          <td>—</td>
+                          <td>
+                            <input type="text" inputMode="decimal" placeholder="% IPI" value={editando.ipiPercentual}
+                              onChange={(e) => setEditando({ ...editando, ipiPercentual: e.target.value })} aria-label="IPI em %" />
+                            <label>
+                              <input type="checkbox" checked={editando.ipiIncluso}
+                                onChange={(e) => setEditando({ ...editando, ipiIncluso: e.target.checked })} /> IPI incluso
+                            </label>
+                            <input type="text" inputMode="decimal" placeholder="ST R$/un" value={editando.icmsStValorUnitario}
+                              onChange={(e) => setEditando({ ...editando, icmsStValorUnitario: e.target.value })} aria-label="ICMS-ST em reais por unidade" />
+                            <input type="text" inputMode="decimal" placeholder="ST %" value={editando.icmsStPercentual}
+                              onChange={(e) => setEditando({ ...editando, icmsStPercentual: e.target.value })} aria-label="ICMS-ST em %" />
+                            <label>
+                              <input type="checkbox" checked={editando.icmsStIncluso}
+                                onChange={(e) => setEditando({ ...editando, icmsStIncluso: e.target.checked })} /> ST inclusa
+                            </label>
+                          </td>
                           <td>
                             <input type="number" min="0" step="1" placeholder="dias" value={editando.prazoEntregaDias}
                               onChange={(e) => setEditando({ ...editando, prazoEntregaDias: e.target.value })} aria-label="Prazo em dias" />
@@ -128,6 +163,10 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                         <>
                           <td>
                             {l.disponivel === false ? 'Não tem' : formatarMoeda(l.precoUnitario)}
+                            {l.disponivel !== false && impostosTexto(l) && <span className="valores-variacao">{impostosTexto(l)}</span>}
+                            {l.disponivel !== false && temImpostoPorFora(l) && (
+                              <span className="valores-variacao"><strong>Com impostos: {formatarMoeda(l.precoFinalUnitario)}</strong></span>
+                            )}
                             {dados.melhorPreco === l.cotacaoId && (
                               <span className="compras-status compras-status-cotada"><FiAward /> Menor preço</span>
                             )}
