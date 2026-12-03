@@ -25,6 +25,9 @@ const ModalPesoVolume = ({
   const [pedidoCompleto, setPedidoCompleto] = useState(false);
   const [editandoEntrega, setEditandoEntrega] = useState(null);
   const [novaQuantidadeEntregue, setNovaQuantidadeEntregue] = useState('');
+  // Data da saída: hoje por padrão; dá pra voltar a data quando a saída foi registrada atrasada.
+  const hojeLocal = () => new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 10);
+  const [dataSaida, setDataSaida] = useState(hojeLocal());
   const [desenhosModalItem, setDesenhosModalItem] = useState(null);
 
   const formatDateToLocalISO = (date, context = 'unknown') => {
@@ -120,7 +123,10 @@ const ModalPesoVolume = ({
       }));
 
       if (pedidoEstaCompleto) {
-        const dataConclusao = formatDateToLocalISO(new Date(), 'handleSubmit - conclusao');
+        const agoraLocal = formatDateToLocalISO(new Date(), 'handleSubmit - conclusao');
+        const dataConclusao = dataSaida && dataSaida !== agoraLocal.slice(0, 10)
+          ? `${dataSaida} ${agoraLocal.slice(11)}`
+          : agoraLocal;
         const pedidoConcluido = {
           ...pedidoParaConcluir,
           itens: novosItens,
@@ -369,6 +375,19 @@ const ModalPesoVolume = ({
                   required={pedidoCompleto || !pedidoParaConcluir?.itemParaEditar}
                 />
               </div>
+              {(pedidoCompleto || !pedidoParaConcluir?.itemParaEditar) && (
+                <div>
+                  <label htmlFor="dataSaida">Data da saída</label>
+                  <input
+                    type="date"
+                    id="dataSaida"
+                    value={dataSaida}
+                    max={hojeLocal()}
+                    onChange={(e) => setDataSaida(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
               <div className="modal-buttons">
                 <button type="submit"><FiCheckCircle /> Concluir</button>
                 <button
