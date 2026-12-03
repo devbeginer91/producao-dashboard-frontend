@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend } from 'react-icons/fi';
+import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend, FiInbox, FiBarChart2 } from 'react-icons/fi';
 import api from '../../api';
 import CampoBusca, { correspondeBusca } from '../CampoBusca';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 import EnviarCotacaoModal from './EnviarCotacaoModal';
+import ComparativoCotacaoModal from './ComparativoCotacaoModal';
 
 export const STATUS_SOLICITACAO = {
   aguardando_cotacao: { rotulo: 'Aguardando cotação', classe: 'compras-status-aguardando' },
@@ -15,6 +16,7 @@ export const STATUS_SOLICITACAO = {
 const ABERTAS = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
 const PODE_CANCELAR = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
 const PODE_ENVIAR_COTACAO = ['aguardando_cotacao', 'em_cotacao'];
+const TEM_COMPARATIVO = ['em_cotacao', 'cotada', 'comprada'];
 
 const hoje = () => {
   const d = new Date();
@@ -37,6 +39,9 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   // Solicitações que vão no envio de cotação (uma, pelo botão da linha, ou várias marcadas).
   const [cotacaoAberta, setCotacaoAberta] = useState(null);
   const [marcadas, setMarcadas] = useState(new Set());
+  const [comparativoAberto, setComparativoAberto] = useState(null);
+  const [verificando, setVerificando] = useState(false);
+  const [resultadoVerificacao, setResultadoVerificacao] = useState(null);
 
   const solicitante = auth?.tipo === 'pcp' ? `${auth.nome || auth.username || 'PCP'} (PCP)` : 'Admin';
 
@@ -96,6 +101,22 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
     }
   };
 
+  // Lê a caixa de Compras: a IA extrai preço/prazo das respostas e alimenta o comparativo.
+  const verificarRespostas = async () => {
+    setVerificando(true);
+    setMensagem('');
+    setResultadoVerificacao(null);
+    try {
+      const { data } = await api.post('/compras/respostas/verificar', {}, { timeout: 180000 });
+      setResultadoVerificacao(data);
+      carregar();
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao verificar respostas', error));
+    } finally {
+      setVerificando(false);
+    }
+  };
+
   const itensFiltrados = itens.filter((i) => correspondeBusca(buscaItem, [i.descricao, i.codigo, i.especificacao, i.categoria]));
   const itemSelecionado = itens.find((i) => String(i.id) === String(form?.itemId));
 
@@ -124,6 +145,9 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
           <FiMenu />
         </button>
         <h1><FiShoppingCart /> Solicitações de Compra</h1>
+        <button className="btn-editar" onClick={verificarRespostas} disabled={verificando} title="Ler as respostas dos fornecedores na caixa de e-mail">
+          <FiInbox /> {verificando ? 'Lendo e-mails...' : 'Verificar respostas'}
+        </button>
         {!form && (
           <button className="btn-adicionar-pedido" onClick={abrirNova}>
             <FiPlus /> Nova solicitação
@@ -132,6 +156,26 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
       </header>
 
       {mensagem && <p className={mensagem.startsWith('Erro') ? 'erro' : 'sucesso'}>{mensagem}</p>}
+
+      {resultadoVerificacao && (
+        <div className="import-review compras-resultado">
+          {resultadoVerificacao.mensagem && <p>{resultadoVerificacao.mensagem}</p>}
+          {!resultadoVerificacao.mensagem && resultadoVerificacao.processadas.length === 0 && <p>Nenhuma resposta nova na caixa de e-mail.</p>}
+          {resultadoVerificacao.processadas.map((p, i) => (
+            <div key={i} className={`compras-resultado-linha compras-resultado-${p.status === 'processada' ? 'importada' : 'erro'}`}>
+              <span>
+                <strong>{p.remetente}</strong>{p.codigo ? ` (${p.codigo})` : ''}: {{
+                  processada: `lida — ${p.itensGravados} item(ns) com valores`,
+                  nao_cotacao: 'não traz cotação (ex.: resposta automática)',
+                  sem_vinculo: 'não foi possível ligar a nenhuma cotação enviada',
+                  erro: `erro ao ler — ${p.erro}. Será tentado de novo na próxima verificação.`,
+                }[p.status] || p.status}
+              </span>
+            </div>
+          ))}
+          <button type="button" className="btn-editar" onClick={() => setResultadoVerificacao(null)}><FiX /> Fechar</button>
+        </div>
+      )}
 
       {form && (
         <form className="chicote-dados-form compras-form" onSubmit={salvar}>
@@ -314,6 +358,11 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
                         <FiSend /> {s.status === 'em_cotacao' ? 'Cotação' : 'Enviar cotação'}
                       </button>
                     )}
+                    {TEM_COMPARATIVO.includes(s.status) && (
+                      <button type="button" className="btn-editar compras-btn-cotacao" onClick={() => setComparativoAberto(s)} title="Comparar preços e prazos dos fornecedores">
+                        <FiBarChart2 /> Comparativo
+                      </button>
+                    )}
                     {s.status === 'aguardando_cotacao' && (
                       <button type="button" className="btn-editar" onClick={() => abrirEdicao(s)} title="Editar">
                         <FiEdit2 />
@@ -337,6 +386,14 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
           solicitacoes={cotacaoAberta}
           onClose={() => setCotacaoAberta(null)}
           onEnviado={() => { setMarcadas(new Set()); carregar(); }}
+        />
+      )}
+
+      {comparativoAberto && (
+        <ComparativoCotacaoModal
+          solicitacao={comparativoAberto}
+          onClose={() => setComparativoAberto(null)}
+          onAlterado={carregar}
         />
       )}
     </>

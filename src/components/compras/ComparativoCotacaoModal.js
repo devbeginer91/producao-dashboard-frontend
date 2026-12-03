@@ -1,0 +1,192 @@
+import React, { useEffect, useState } from 'react';
+import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock } from 'react-icons/fi';
+import api from '../../api';
+import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
+
+const formatarQtd = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const prazoTexto = (d) => (d == null ? '—' : d === 0 ? 'Pronta entrega' : `${d} dia${d === 1 ? '' : 's'}`);
+
+// Comparativo de UMA solicitação: uma linha por fornecedor que recebeu a cotação, com o que a IA
+// leu da resposta (ou o que foi corrigido à mão). Menor preço e menor prazo ficam destacados.
+const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
+  const [dados, setDados] = useState(null);
+  const [mensagem, setMensagem] = useState('');
+  const [editando, setEditando] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  const [email, setEmail] = useState(null);
+
+  const carregar = () =>
+    api.get(`/compras/solicitacoes/${solicitacao.id}/comparativo`)
+      .then((r) => setDados(r.data))
+      .catch((e) => setMensagem(mensagemErro('Erro ao carregar comparativo', e)));
+
+  useEffect(() => {
+    carregar();
+    // eslint-disable-next-line
+  }, [solicitacao.id]);
+
+  const abrirEdicao = (l) =>
+    setEditando({
+      cotacaoId: l.cotacaoId,
+      precoUnitario: l.precoUnitario == null ? '' : String(l.precoUnitario).replace('.', ','),
+      prazoEntregaDias: l.prazoEntregaDias == null ? '' : String(l.prazoEntregaDias),
+      disponivel: l.disponivel !== false,
+      observacao: l.observacao || '',
+    });
+
+  const salvar = async () => {
+    setSalvando(true);
+    setMensagem('');
+    try {
+      await api.put(`/compras/cotacoes/${editando.cotacaoId}`, editando);
+      setEditando(null);
+      await carregar();
+      onAlterado();
+    } catch (e) {
+      setMensagem(mensagemErro('Erro ao salvar', e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const verEmail = (respostaId) =>
+    api.get(`/compras/respostas/${respostaId}`)
+      .then((r) => setEmail(r.data))
+      .catch((e) => setMensagem(mensagemErro('Erro ao abrir e-mail', e)));
+
+  const s = dados?.solicitacao;
+
+  return (
+    <div className="modal-overlay" onClick={salvando ? undefined : onClose}>
+      <div className="modal-content compras-cotacao-modal" onClick={(e) => e.stopPropagation()}>
+        <h2><FiBarChart2 /> Comparativo — #{solicitacao.id}</h2>
+        {s && (
+          <p>
+            <strong>{s.itemDescricao}</strong> · {formatarQtd(s.quantidade)} {s.unidade} · até {formatarData(s.dataNecessidade)}
+            {s.ultimoPreco != null && <span className="valores-variacao">Último preço pago: {formatarMoeda(s.ultimoPreco)}</span>}
+          </p>
+        )}
+        {mensagem && <p className="erro">{mensagem}</p>}
+        {!dados && !mensagem && <p className="loading">Carregando...</p>}
+
+        {dados && dados.linhas.length === 0 && <p className="pedido-grid-empty">Essa solicitação ainda não foi enviada pra nenhum fornecedor.</p>}
+
+        {dados && dados.linhas.length > 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="tabela-itens">
+              <thead>
+                <tr>
+                  <th>Fornecedor</th>
+                  <th>Preço unit.</th>
+                  <th>Total</th>
+                  <th>Prazo</th>
+                  <th>Condições</th>
+                  <th>Observação</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {dados.linhas.map((l) => {
+                  const emEdicao = editando?.cotacaoId === l.cotacaoId;
+                  const semResposta = !l.respondidoEm;
+                  return (
+                    <tr key={l.cotacaoId} className={semResposta || l.disponivel === false ? 'compras-linha-inativa' : ''}>
+                      <td>
+                        <strong>{l.fornecedor}</strong>
+                        <span className="valores-variacao">{l.codigo} · enviada {formatarData(l.enviadoEm)}</span>
+                        {semResposta
+                          ? <span className="valores-variacao">Ainda não respondeu</span>
+                          : <span className="valores-variacao">Respondeu {formatarData(l.respondidoEm)}{l.editadoManualmente ? ' · corrigido à mão' : ''}</span>}
+                      </td>
+                      {emEdicao ? (
+                        <>
+                          <td>
+                            <input type="text" inputMode="decimal" placeholder="R$" value={editando.precoUnitario}
+                              onChange={(e) => setEditando({ ...editando, precoUnitario: e.target.value })} aria-label="Preço unitário" />
+                          </td>
+                          <td>—</td>
+                          <td>
+                            <input type="number" min="0" step="1" placeholder="dias" value={editando.prazoEntregaDias}
+                              onChange={(e) => setEditando({ ...editando, prazoEntregaDias: e.target.value })} aria-label="Prazo em dias" />
+                          </td>
+                          <td>
+                            <label>
+                              <input type="checkbox" checked={!editando.disponivel}
+                                onChange={(e) => setEditando({ ...editando, disponivel: !e.target.checked })} /> Não tem o item
+                            </label>
+                          </td>
+                          <td>
+                            <input type="text" value={editando.observacao}
+                              onChange={(e) => setEditando({ ...editando, observacao: e.target.value })} aria-label="Observação" />
+                          </td>
+                          <td className="financeiro-acoes-cell">
+                            <button type="button" className="btn-submit" onClick={salvar} disabled={salvando}><FiSave /></button>
+                            <button type="button" className="btn-editar" onClick={() => setEditando(null)} disabled={salvando}><FiX /></button>
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td>
+                            {l.disponivel === false ? 'Não tem' : formatarMoeda(l.precoUnitario)}
+                            {dados.melhorPreco === l.cotacaoId && (
+                              <span className="compras-status compras-status-cotada"><FiAward /> Menor preço</span>
+                            )}
+                          </td>
+                          <td>{l.total == null || l.disponivel === false ? '—' : formatarMoeda(l.total)}</td>
+                          <td>
+                            {l.disponivel === false ? '—' : prazoTexto(l.prazoEntregaDias)}
+                            {dados.melhorPrazo === l.cotacaoId && (
+                              <span className="compras-status compras-status-cotada"><FiClock /> Menor prazo</span>
+                            )}
+                          </td>
+                          <td>
+                            {[l.condicaoPagamento && `Pgto: ${l.condicaoPagamento}`, l.frete && `Frete: ${l.frete}`, l.validadeProposta && `Validade: ${l.validadeProposta}`]
+                              .filter(Boolean)
+                              .map((t) => <span key={t} className="valores-variacao">{t}</span>)}
+                            {l.observacoesGerais && <span className="valores-variacao">{l.observacoesGerais}</span>}
+                          </td>
+                          <td>{l.observacao || ''}</td>
+                          <td className="financeiro-acoes-cell">
+                            {l.respostaId && (
+                              <button type="button" className="btn-editar" onClick={() => verEmail(l.respostaId)} title="Ver o e-mail do fornecedor">
+                                <FiMail />
+                              </button>
+                            )}
+                            <button type="button" className="btn-editar" onClick={() => abrirEdicao(l)} title="Corrigir / lançar à mão">
+                              <FiEdit2 />
+                            </button>
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="compras-dica">
+          Os valores são lidos pela IA a partir do e-mail do fornecedor. Confira antes de fechar a compra; o lápis corrige ou lança uma cotação recebida por telefone/WhatsApp.
+        </p>
+
+        {email && (
+          <div className="compras-email-previa">
+            <div><strong>De:</strong> {email.remetente} · {formatarData(email.recebidoEm)}</div>
+            <div><strong>Assunto:</strong> {email.assunto}</div>
+            {email.anexos && <div><strong>Anexos:</strong> {email.anexos}</div>}
+            <pre>{email.corpo}</pre>
+            <button type="button" className="btn-editar" onClick={() => setEmail(null)}><FiX /> Fechar e-mail</button>
+          </div>
+        )}
+
+        <div className="compras-form-acoes compras-modal-acoes">
+          <button type="button" className="btn-editar" onClick={onClose} disabled={salvando}>
+            <FiX /> Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ComparativoCotacaoModal;
