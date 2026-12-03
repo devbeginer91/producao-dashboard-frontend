@@ -108,8 +108,10 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
         {fator && (
           <div className="compras-filtros-linha" role="group" aria-label="Unidade do preço">
             <span>Mostrar preço por:</span>{' '}
-            <button type="button" className={porPeca ? 'btn-editar' : 'btn-submit'} onClick={() => setPorPeca(false)}>{s.unidade}</button>{' '}
-            <button type="button" className={porPeca ? 'btn-submit' : 'btn-editar'} onClick={() => setPorPeca(true)}>Peça</button>
+            <button type="button" className="btn-submit" aria-pressed={!porPeca} style={{ opacity: porPeca ? 0.45 : 1 }}
+              onClick={() => setPorPeca(false)}>{s.unidade}</button>{' '}
+            <button type="button" className="btn-submit" aria-pressed={porPeca} style={{ opacity: porPeca ? 1 : 0.45 }}
+              onClick={() => setPorPeca(true)}>Peça</button>
           </div>
         )}
         {mensagem && <p className="erro">{mensagem}</p>}
