@@ -9,7 +9,7 @@ const CAMPOS = [
   { nome: 'nomeFantasia', label: 'Nome fantasia' },
   { nome: 'cnpj', label: 'CNPJ', placeholder: '00.000.000/0000-00', dica: 'Chave do fornecedor: a importação de XML reconhece por ele.' },
   { nome: 'contato', label: 'Contato (nome da pessoa)' },
-  { nome: 'email', label: 'E-mail para cotação', tipo: 'email', placeholder: 'compras@fornecedor.com.br' },
+  { nome: 'email', label: 'E-mail(s) para cotação', placeholder: 'compras@fornecedor.com.br, vendas@fornecedor.com.br', dica: 'Mais de um contato? Separe os e-mails com vírgula — a cotação e o pedido vão pra todos.' },
   { nome: 'telefone', label: 'Telefone / WhatsApp' },
   { nome: 'cidade', label: 'Cidade' },
   { nome: 'uf', label: 'UF', maxLength: 2 },
