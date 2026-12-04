@@ -3,6 +3,7 @@ import { FiMenu, FiStar, FiSearch } from 'react-icons/fi';
 import api from '../api';
 import { filtrarPedidosPorBusca } from '../utils';
 import OsCardModal from './OsCardModal';
+import PainelMetaPcp from './PainelMetaPcp';
 
 const PCPPage = ({ setSidebarOpen, pcpNome, onLogout }) => {
   const [pedidos, setPedidos] = useState([]);
@@ -80,6 +81,8 @@ const PCPPage = ({ setSidebarOpen, pcpNome, onLogout }) => {
           </button>
         )}
       </header>
+
+      <PainelMetaPcp />
 
       <div className="busca">
         <div className="busca-input-wrapper">

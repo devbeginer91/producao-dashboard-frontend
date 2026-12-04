@@ -204,3 +204,6 @@
   .inicio-compras-colunas { grid-template-columns: 1fr; }
   .inicio-compras-resumo { grid-template-columns: 1fr; }
 }
+
+/* Meta na tela do PCP (só %) */
+.inicio-meta-pcp { margin-bottom: var(--space-md); max-width: 640px; }

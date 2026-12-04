@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { FiDollarSign, FiTarget, FiEdit2, FiSave, FiX } from 'react-icons/fi';
 import api from '../api';
 import PieChart from './PieChart';
+import GraficoMeta, { ultimosMeses, formatarPct } from './GraficoMeta';
 import './PainelInicio.css';
 
 const formatarMoeda = (valor) =>
   (Number(valor) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const formatarPct = (v) => `${Math.round(v)}%`;
 
 // Mesmas cores e regra (top 5 + Outros) do Relatório de Faturamento.
 const CORES_PIZZA = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4'];
@@ -20,19 +20,7 @@ const montarDadosPizza = (porCliente) => {
   return dados;
 };
 
-const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const NOMES_MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-const chaveMes = (ano, mes) => `${ano}-${String(mes + 1).padStart(2, '0')}`;
-
-// Mês atual + os 4 anteriores, do mais antigo pro atual.
-const ultimosMeses = (hoje) => {
-  const meses = [];
-  for (let i = 4; i >= 0; i -= 1) {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    meses.push({ chave: chaveMes(d.getFullYear(), d.getMonth()), rotulo: `${NOMES_MES[d.getMonth()]}/${String(d.getFullYear()).slice(2)}` });
-  }
-  return meses;
-};
 
 const PainelFaturamento = () => {
   const navigate = useNavigate();
@@ -99,10 +87,13 @@ const PainelFaturamento = () => {
   const barras = meses.map((m) => {
     const valor = dados.porMes[m.chave] || 0;
     const meta = metas[m.chave];
-    return { ...m, valor, meta, pct: meta ? (valor / meta) * 100 : null };
+    const pct = meta ? (valor / meta) * 100 : null;
+    return {
+      ...m, meta, pct,
+      dica: `${m.rotulo}: ${formatarMoeda(valor)}${meta ? ` de ${formatarMoeda(meta)} (${formatarPct(pct)})` : ' (sem meta)'}`,
+      legenda: formatarMoeda(valor).replace(/,\d{2}$/, ''),
+    };
   });
-  // Escala: 100% da meta fica a ~75% da altura; se algum mês passou muito, a escala cresce.
-  const escala = Math.max(130, ...barras.map((b) => (b.pct || 0) + 10));
   const temMeta = barras.some((b) => b.meta);
 
   return (
@@ -163,30 +154,7 @@ const PainelFaturamento = () => {
         {!temMeta ? (
           <p className="inicio-vazio">Defina a meta para acompanhar o percentual atingido em cada mês.</p>
         ) : (
-          <div className="inicio-grafico-meta" role="img" aria-label="Percentual da meta atingido nos últimos 5 meses">
-            <div className="inicio-grafico-area">
-              <div className="inicio-linha-meta" style={{ bottom: `${(100 / escala) * 100}%` }}>
-                <span>meta 100%</span>
-              </div>
-              {barras.map((b) => (
-                <div key={b.chave} className="inicio-coluna" title={`${b.rotulo}: ${formatarMoeda(b.valor)}${b.meta ? ` de ${formatarMoeda(b.meta)} (${formatarPct(b.pct)})` : ' (sem meta)'}`}>
-                  <span className="inicio-coluna-pct">{b.pct == null ? '—' : formatarPct(b.pct)}</span>
-                  <div
-                    className={`inicio-barra ${b.chave === mesAtual ? 'inicio-barra-atual' : ''}`}
-                    style={{ height: `${b.pct == null ? 0 : Math.max((Math.min(b.pct, escala) / escala) * 100, 1)}%` }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="inicio-grafico-eixo">
-              {barras.map((b) => (
-                <span key={b.chave} className={b.chave === mesAtual ? 'inicio-eixo-atual' : ''}>
-                  {b.rotulo}
-                  <small>{formatarMoeda(b.valor).replace(/,\d{2}$/, '')}</small>
-                </span>
-              ))}
-            </div>
-          </div>
+          <GraficoMeta barras={barras} mesAtual={mesAtual} />
         )}
       </div>
     </section>
