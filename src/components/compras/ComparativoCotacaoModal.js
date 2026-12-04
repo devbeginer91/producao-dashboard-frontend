@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock, FiCheckCircle, FiRotateCcw } from 'react-icons/fi';
+import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock, FiCheckCircle, FiRotateCcw, FiSend, FiAlertTriangle } from 'react-icons/fi';
 import api from '../../api';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 
@@ -43,6 +43,9 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
   const [salvando, setSalvando] = useState(false);
   const [email, setEmail] = useState(null);
   const [porPeca, setPorPeca] = useState(false);
+  // Aprovação em andamento: { linha, previa, enviarPedido }
+  const [aprovando, setAprovando] = useState(null);
+  const [avisoPedido, setAvisoPedido] = useState('');
 
   const carregar = () =>
     api.get(`/compras/solicitacoes/${solicitacao.id}/comparativo`)
@@ -83,14 +86,30 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
     }
   };
 
-  // Aprovar = escolher de quem comprar. A solicitação vira "Comprada".
-  const aprovar = async (l) => {
-    const valor = l.total != null ? ` — total ${formatarMoeda(l.total)}` : '';
-    if (!window.confirm(`Aprovar a compra com ${l.fornecedor}${valor}?\nA solicitação passa para "Comprada".`)) return;
+  // Aprovar = escolher de quem comprar. Abre a prévia do e-mail do pedido de compra antes.
+  const iniciarAprovacao = async (l) => {
+    setMensagem('');
+    setAvisoPedido('');
+    setEmail(null);
+    try {
+      const { data } = await api.get(`/compras/cotacoes/${l.cotacaoId}/pedido/previa`);
+      setAprovando({ linha: l, previa: data, enviarPedido: Boolean(data.para) });
+    } catch (e) {
+      setMensagem(mensagemErro('Erro ao montar o pedido', e));
+    }
+  };
+
+  const confirmarAprovacao = async () => {
     setSalvando(true);
     setMensagem('');
     try {
-      await api.post(`/compras/cotacoes/${l.cotacaoId}/aprovar`, { aprovadoPor: aprovador });
+      const { data } = await api.post(`/compras/cotacoes/${aprovando.linha.cotacaoId}/aprovar`, {
+        aprovadoPor: aprovador,
+        enviarPedido: aprovando.enviarPedido,
+      });
+      if (data.pedido?.status === 'erro') setAvisoPedido(`Aprovado, mas o e-mail do pedido falhou: ${data.pedido.erro}. Use "Enviar pedido" para tentar de novo.`);
+      else if (data.pedido?.status === 'enviado') setAvisoPedido(`Aprovado e pedido ${data.pedido.codigo} enviado para ${data.pedido.email}.`);
+      setAprovando(null);
       await carregar();
       onAlterado();
     } catch (e) {
@@ -100,8 +119,25 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
     }
   };
 
+  const enviarPedido = async (l) => {
+    setSalvando(true);
+    setMensagem('');
+    try {
+      const { data } = await api.post(`/compras/cotacoes/${l.cotacaoId}/pedido/enviar`);
+      setAvisoPedido(data.status === 'enviado' ? `Pedido ${data.codigo} enviado para ${data.email}.` : `O e-mail do pedido falhou: ${data.erro}`);
+      await carregar();
+    } catch (e) {
+      setMensagem(mensagemErro('Erro ao enviar pedido', e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const desfazerAprovacao = async (l) => {
-    if (!window.confirm(`Desfazer a aprovação de ${l.fornecedor}? A solicitação volta para "Cotada".`)) return;
+    const aviso = l.pedidoStatus === 'enviado'
+      ? `\n\nAtenção: o pedido ${l.pedidoCodigo} JÁ FOI ENVIADO a ${l.fornecedor}. Avise o fornecedor de que ele foi cancelado.`
+      : '';
+    if (!window.confirm(`Desfazer a aprovação de ${l.fornecedor}? A solicitação volta para "Cotada".${aviso}`)) return;
     setSalvando(true);
     setMensagem('');
     try {
@@ -149,6 +185,40 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
           </div>
         )}
         {mensagem && <p className="erro">{mensagem}</p>}
+        {avisoPedido && <p className={avisoPedido.includes('falhou') ? 'erro' : 'sucesso'}>{avisoPedido}</p>}
+
+        {aprovando && (
+          <div className="compras-email-previa">
+            <h3 className="compras-modal-subtitulo">
+              Aprovar compra com {aprovando.linha.fornecedor}
+              {aprovando.linha.total != null && ` — total ${formatarMoeda(aprovando.linha.total)}`}
+            </h3>
+            <label>
+              <input
+                type="checkbox"
+                checked={aprovando.enviarPedido}
+                disabled={!aprovando.previa.para || salvando}
+                onChange={(e) => setAprovando({ ...aprovando, enviarPedido: e.target.checked })}
+              />{' '}
+              Enviar o pedido de compra por e-mail para <strong>{aprovando.previa.para || '(fornecedor sem e-mail)'}</strong>
+            </label>
+            {aprovando.enviarPedido && (
+              <>
+                <div><strong>Assunto:</strong> {aprovando.previa.assunto}</div>
+                <pre>{aprovando.previa.corpo}</pre>
+              </>
+            )}
+            <div className="compras-form-acoes">
+              <button type="button" className="btn-submit" onClick={confirmarAprovacao} disabled={salvando}>
+                <FiCheckCircle /> {salvando ? 'Aprovando...' : aprovando.enviarPedido ? 'Aprovar e enviar pedido' : 'Aprovar sem enviar e-mail'}
+              </button>
+              <button type="button" className="btn-editar" onClick={() => setAprovando(null)} disabled={salvando}>
+                <FiX /> Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+
         {!dados && !mensagem && <p className="loading">Carregando...</p>}
 
         {dados && dados.linhas.length === 0 && <p className="pedido-grid-empty">Essa solicitação ainda não foi enviada pra nenhum fornecedor.</p>}
@@ -188,6 +258,12 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
                           <span className="compras-status compras-status-comprada">
                             <FiCheckCircle /> Aprovado{l.aprovadaPor ? ` por ${l.aprovadaPor}` : ''} em {formatarData(l.aprovadaEm)}
                           </span>
+                        )}
+                        {l.aprovada && l.pedidoStatus === 'enviado' && (
+                          <span className="valores-variacao"><FiSend /> Pedido {l.pedidoCodigo} enviado em {formatarData(l.pedidoEnviadoEm)}</span>
+                        )}
+                        {l.aprovada && l.pedidoStatus === 'erro' && (
+                          <span className="compras-aviso-inline"><FiAlertTriangle /> Pedido não enviado: {l.pedidoErro}</span>
                         )}
                       </td>
                       <td>{quantidadeTexto}</td>
@@ -273,8 +349,13 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
                               </button>
                             )}
                             {podeAprovar && l.precoUnitario != null && l.disponivel !== false && (
-                              <button type="button" className="btn-submit" onClick={() => aprovar(l)} disabled={salvando} title="Aprovar a compra com este fornecedor">
+                              <button type="button" className="btn-submit" onClick={() => iniciarAprovacao(l)} disabled={salvando || Boolean(aprovando)} title="Aprovar a compra com este fornecedor">
                                 <FiCheckCircle /> Aprovar
+                              </button>
+                            )}
+                            {isAdmin && l.aprovada && l.pedidoStatus !== 'enviado' && (
+                              <button type="button" className="btn-submit" onClick={() => enviarPedido(l)} disabled={salvando} title="Enviar o pedido de compra por e-mail ao fornecedor">
+                                <FiSend /> Enviar pedido
                               </button>
                             )}
                             {isAdmin && l.aprovada && (
