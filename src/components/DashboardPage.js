@@ -6,8 +6,10 @@ import PedidoBoard from './PedidoBoard';
 import ExecucoesAtivasPanel from './ExecucoesAtivasPanel';
 import PainelFaturamento from './PainelFaturamento';
 import PainelCompras from './PainelCompras';
+import PainelMetaPcp from './PainelMetaPcp';
 
 const DashboardPage = ({
+  isAdmin,
   mensagem,
   isLoading,
   novos,
@@ -44,11 +46,12 @@ const DashboardPage = ({
       {mensagem && <p className={mensagem.includes('Erro') ? 'erro' : 'sucesso'}>{mensagem}</p>}
       {isLoading && <p className="loading">Carregando pedidos...</p>}
 
-      <PainelFaturamento />
+      {/* Valores em R$ e Compras só pro admin; o PCP vê só o % da meta. */}
+      {isAdmin ? <PainelFaturamento /> : <PainelMetaPcp />}
 
       <StatsBar novos={novos} andamento={andamento} concluidosTotal={concluidosTotal} />
 
-      <PainelCompras />
+      {isAdmin && <PainelCompras />}
 
       <ExecucoesAtivasPanel />
 

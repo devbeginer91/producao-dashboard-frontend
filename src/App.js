@@ -524,6 +524,7 @@ function App() {
             path="/"
             element={
               <DashboardPage
+                isAdmin={isAdmin}
                 mensagem={mensagem}
                 isLoading={isLoading}
                 novos={pedidosAndamento}
