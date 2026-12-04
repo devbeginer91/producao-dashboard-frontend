@@ -123,7 +123,8 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
         <table className="tabela-itens">
           <thead>
             <tr>
-              <th>Cód/Ref</th>
+              <th>Cód DCA</th>
+              <th>Cód/Ref fornecedor</th>
               <th>Descrição</th>
               <th>Último preço</th>
               <th>Unidade</th>
@@ -141,13 +142,13 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/compras/itens/${i.id}`); }}
               >
+                <td>{i.codigo ? <strong>{i.codigo}</strong> : '—'}</td>
                 <td>
-                  {/* Código interno (se tiver) e o código/referência do produto em cada fornecedor */}
-                  {i.codigo && <strong>{i.codigo}</strong>}
+                  {/* Código/referência do produto em cada fornecedor (passar o mouse mostra qual) */}
                   {(i.fornecedores || []).filter((f) => f.codigo).map((f) => (
                     <span key={`${f.nome}-${f.codigo}`} className="valores-variacao" title={f.nome}>{f.codigo}</span>
                   ))}
-                  {!i.codigo && !(i.fornecedores || []).some((f) => f.codigo) && '—'}
+                  {!(i.fornecedores || []).some((f) => f.codigo) && '—'}
                 </td>
                 <td>
                   <strong>{i.descricao}</strong> <BadgeInativo ativo={i.ativo} />
