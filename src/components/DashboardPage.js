@@ -46,12 +46,12 @@ const DashboardPage = ({
       {mensagem && <p className={mensagem.includes('Erro') ? 'erro' : 'sucesso'}>{mensagem}</p>}
       {isLoading && <p className="loading">Carregando pedidos...</p>}
 
-      {/* Valores em R$ e Compras só pro admin; o PCP vê só o % da meta. */}
+      {/* Valores em R$ só pro admin; o PCP vê só o % da meta. Compras (sem R$) aparece pros dois. */}
       {isAdmin ? <PainelFaturamento /> : <PainelMetaPcp />}
 
       <StatsBar novos={novos} andamento={andamento} concluidosTotal={concluidosTotal} />
 
-      {isAdmin && <PainelCompras />}
+      <PainelCompras />
 
       <ExecucoesAtivasPanel />
 
