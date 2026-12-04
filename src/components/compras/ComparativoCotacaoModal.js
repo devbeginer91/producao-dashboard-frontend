@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock, FiCheckCircle, FiRotateCcw, FiSend, FiAlertTriangle } from 'react-icons/fi';
+import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock, FiCheckCircle, FiRotateCcw, FiSend, FiAlertTriangle, FiFileText } from 'react-icons/fi';
 import api from '../../api';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 
@@ -119,6 +119,20 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
     }
   };
 
+  // Abre o PDF do pedido de compra (o mesmo que vai anexado no e-mail) numa aba nova.
+  const verPdfPedido = async (cotacaoId) => {
+    const aba = window.open('', '_blank');
+    try {
+      const { data } = await api.get(`/compras/cotacoes/${cotacaoId}/pedido/pdf`, { responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+      if (aba) aba.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      if (aba) aba.close();
+      setMensagem(mensagemErro('Erro ao abrir o PDF do pedido', e));
+    }
+  };
+
   const enviarPedido = async (l) => {
     setSalvando(true);
     setMensagem('');
@@ -206,6 +220,9 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
               <>
                 <div><strong>Assunto:</strong> {aprovando.previa.assunto}</div>
                 <pre>{aprovando.previa.corpo}</pre>
+                <button type="button" className="btn-sort" onClick={() => verPdfPedido(aprovando.linha.cotacaoId)}>
+                  <FiFileText /> Ver PDF do pedido (vai anexado)
+                </button>
               </>
             )}
             <div className="compras-form-acoes">
@@ -356,6 +373,11 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, ap
                             {isAdmin && l.aprovada && l.pedidoStatus !== 'enviado' && (
                               <button type="button" className="btn-submit" onClick={() => enviarPedido(l)} disabled={salvando} title="Enviar o pedido de compra por e-mail ao fornecedor">
                                 <FiSend /> Enviar pedido
+                              </button>
+                            )}
+                            {l.aprovada && (
+                              <button type="button" className="btn-sort" onClick={() => verPdfPedido(l.cotacaoId)} title="Ver o PDF do pedido de compra">
+                                <FiFileText /> PDF
                               </button>
                             )}
                             {isAdmin && l.aprovada && (
