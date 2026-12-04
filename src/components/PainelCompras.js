@@ -36,6 +36,7 @@ const PainelCompras = () => {
     { status: 'aguardando_cotacao', rotulo: 'Aguardando cotação' },
     { status: 'em_cotacao', rotulo: 'Em cotação' },
     { status: 'cotada', rotulo: 'Cotadas (aprovar)' },
+    { status: 'comprada', rotulo: 'Aguardando recebimento', area: 'comprada' },
   ];
   const ultimas = [...(solicitacoes || [])].sort((a, b) => b.id - a.id).slice(0, 5);
   const novas = respostas.filter((r) => Number(r.id) > ultimaVista).length;
@@ -51,7 +52,7 @@ const PainelCompras = () => {
 
       <div className="inicio-compras-resumo">
         {resumo.map((r) => (
-          <button key={r.status} type="button" className="inicio-compras-contador" onClick={() => navigate('/compras/solicitacoes')}>
+          <button key={r.status} type="button" className="inicio-compras-contador" onClick={() => navigate(r.area ? `/compras/solicitacoes?area=${r.area}` : '/compras/solicitacoes')}>
             <strong>{solicitacoes ? contar(r.status) : '…'}</strong>
             <span>{r.rotulo}</span>
           </button>

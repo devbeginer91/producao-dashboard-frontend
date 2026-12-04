@@ -150,7 +150,7 @@
 /* ---- Compras ---- */
 .inicio-compras { margin-bottom: var(--space-md); }
 .inicio-btn-nova { padding: 8px 14px; font-size: 13px; }
-.inicio-compras-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); }
+.inicio-compras-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); }
 .inicio-compras-contador {
   display: flex;
   align-items: baseline;
@@ -203,7 +203,7 @@
 @media (max-width: 900px) {
   .inicio-faturamento,
   .inicio-compras-colunas { grid-template-columns: minmax(0, 1fr); }
-  .inicio-compras-resumo { grid-template-columns: minmax(0, 1fr); }
+  .inicio-compras-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Celular: nada pode passar da largura da tela (senão o navegador encolhe a página inteira) */
@@ -221,7 +221,7 @@
   .inicio-pizza .pizza-svg { width: 110px; height: 110px; }
   .inicio-pizza .pizza-legenda { width: 100%; max-width: none; }
   .inicio-btn-nova { width: 100%; justify-content: center; }
-  .inicio-compras-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .inicio-compras-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .inicio-compras-contador { flex-direction: column; align-items: center; gap: 0; padding: 6px 4px; text-align: center; font-size: 11px; line-height: 1.2; }
   .inicio-lista li > div { white-space: normal; }
 

@@ -1,23 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend, FiInbox, FiBarChart2 } from 'react-icons/fi';
+import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend, FiInbox, FiBarChart2, FiPackage, FiRotateCcw } from 'react-icons/fi';
 import api from '../../api';
 import CampoBusca, { correspondeBusca } from '../CampoBusca';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 import EnviarCotacaoModal from './EnviarCotacaoModal';
+import './ComprasSolicitacoes.css';
 import ComparativoCotacaoModal from './ComparativoCotacaoModal';
 
 export const STATUS_SOLICITACAO = {
   aguardando_cotacao: { rotulo: 'Aguardando cotação', classe: 'compras-status-aguardando' },
   em_cotacao: { rotulo: 'Em cotação', classe: 'compras-status-cotacao' },
   cotada: { rotulo: 'Cotada', classe: 'compras-status-cotada' },
-  comprada: { rotulo: 'Comprada', classe: 'compras-status-comprada' },
+  comprada: { rotulo: 'Aguardando recebimento', classe: 'compras-status-comprada' },
+  recebida: { rotulo: 'Recebida', classe: 'compras-status-recebida' },
   cancelada: { rotulo: 'Cancelada', classe: 'compras-status-cancelada' },
 };
 const ABERTAS = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
 const PODE_CANCELAR = ['aguardando_cotacao', 'em_cotacao', 'cotada'];
 const PODE_ENVIAR_COTACAO = ['aguardando_cotacao', 'em_cotacao'];
-const TEM_COMPARATIVO = ['em_cotacao', 'cotada', 'comprada'];
+const TEM_COMPARATIVO = ['em_cotacao', 'cotada', 'comprada', 'recebida'];
+// Áreas da lista: abertas (em cotação) -> aguardando recebimento (comprada) -> recebidos.
+const AREAS = [
+  { valor: 'abertas', rotulo: 'Abertas', filtro: (s) => ABERTAS.includes(s.status) },
+  { valor: 'comprada', rotulo: 'Aguardando recebimento', filtro: (s) => s.status === 'comprada' },
+  { valor: 'recebida', rotulo: 'Recebidos', filtro: (s) => s.status === 'recebida' },
+  { valor: 'cancelada', rotulo: 'Canceladas', filtro: (s) => s.status === 'cancelada' },
+  { valor: 'todas', rotulo: 'Todas', filtro: () => true },
+];
+const dataHora = (t) => {
+  const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : '';
+};
 
 const hoje = () => {
   const d = new Date();
@@ -68,10 +82,10 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   // Atalho da tela principal: /compras/solicitacoes?nova=1 já abre o formulário.
   const [parametros, setParametros] = useSearchParams();
   useEffect(() => {
-    if (parametros.get('nova') === '1') {
-      abrirNova();
-      setParametros({}, { replace: true });
-    }
+    const area = parametros.get('area');
+    if (AREAS.some((a) => a.valor === area)) setFiltroStatus(area);
+    if (parametros.get('nova') === '1') abrirNova();
+    if (area || parametros.get('nova')) setParametros({}, { replace: true });
     // eslint-disable-next-line
   }, [parametros]);
 
@@ -102,6 +116,34 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
       carregar();
     } catch (error) {
       setMensagem(mensagemErro('Erro ao salvar solicitação', error));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const receber = async (s) => {
+    setSalvando(true);
+    setMensagem('');
+    try {
+      await api.put(`/compras/solicitacoes/${s.id}/receber`, { recebidoPor: solicitante });
+      setMensagem(`#${s.id} ${s.itemDescricao} recebida — foi para a área Recebidos.`);
+      await carregar();
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao marcar como recebida', error));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const desfazerRecebimento = async (s) => {
+    if (!window.confirm(`Desfazer o recebimento de "${s.itemDescricao}"? Ela volta para Aguardando recebimento.`)) return;
+    setSalvando(true);
+    setMensagem('');
+    try {
+      await api.put(`/compras/solicitacoes/${s.id}/desfazer-recebimento`);
+      await carregar();
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao desfazer recebimento', error));
     } finally {
       setSalvando(false);
     }
@@ -148,9 +190,10 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   const textoIgualAoItem = (i) => normalizar(i.descricao).trim() === normalizar(buscaItem).trim();
   const itemSelecionado = itens.find((i) => String(i.id) === String(form?.itemId));
 
+  const areaAtual = AREAS.find((a) => a.valor === filtroStatus) || AREAS[0];
   const visiveis = solicitacoes.filter(
     (s) =>
-      (filtroStatus === 'todas' || (filtroStatus === 'abertas' ? ABERTAS.includes(s.status) : s.status === filtroStatus)) &&
+      areaAtual.filtro(s) &&
       correspondeBusca(busca, [s.itemDescricao, s.itemCodigo, s.solicitante, s.observacoes, STATUS_SOLICITACAO[s.status]?.rotulo])
   );
 
@@ -305,13 +348,21 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
       )}
 
       <div className="compras-filtros-linha">
-        <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Filtrar por status">
-          <option value="abertas">Abertas</option>
-          {Object.entries(STATUS_SOLICITACAO).map(([valor, { rotulo }]) => (
-            <option key={valor} value={valor}>{rotulo}</option>
+        <div className="compras-areas" role="tablist" aria-label="Áreas das solicitações">
+          {AREAS.map((a) => (
+            <button
+              key={a.valor}
+              type="button"
+              role="tab"
+              aria-selected={filtroStatus === a.valor}
+              className={`compras-area ${filtroStatus === a.valor ? 'compras-area-ativa' : ''}`}
+              onClick={() => setFiltroStatus(a.valor)}
+            >
+              {a.rotulo}
+              {a.valor !== 'todas' && a.valor !== 'cancelada' && <span className="compras-area-contador">{solicitacoes.filter(a.filtro).length}</span>}
+            </button>
           ))}
-          <option value="todas">Todas</option>
-        </select>
+        </div>
       </div>
       <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar por item, solicitante, observação..." />
 
@@ -355,7 +406,7 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
           </thead>
           <tbody>
             {visiveis.map((s) => {
-              const atrasada = ABERTAS.includes(s.status) && s.dataNecessidade < hoje();
+              const atrasada = (ABERTAS.includes(s.status) || s.status === 'comprada') && s.dataNecessidade < hoje();
               const status = STATUS_SOLICITACAO[s.status] || { rotulo: s.status, classe: '' };
               return (
                 <tr key={s.id} className={s.status === 'cancelada' ? 'compras-linha-inativa' : ''}>
@@ -388,6 +439,9 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
                   <td>
                     <span className={`compras-status ${status.classe}`}>{status.rotulo}</span>
                     {s.fornecedorAprovado && <span className="valores-variacao">{s.fornecedorAprovado}</span>}
+                    {s.status === 'recebida' && (
+                      <span className="valores-variacao">em {dataHora(s.recebidaEm)}{s.recebidaPor ? ` por ${s.recebidaPor}` : ''}</span>
+                    )}
                   </td>
                   <td>
                     {s.solicitante || '—'}
@@ -407,6 +461,16 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
                     {TEM_COMPARATIVO.includes(s.status) && (
                       <button type="button" className="btn-editar compras-btn-cotacao" onClick={() => setComparativoAberto(s)} title="Comparar preços e prazos dos fornecedores">
                         <FiBarChart2 /> Comparativo
+                      </button>
+                    )}
+                    {s.status === 'comprada' && (
+                      <button type="button" className="btn-submit compras-btn-recebido" onClick={() => receber(s)} disabled={salvando} title="A mercadoria chegou: mover para Recebidos">
+                        <FiPackage /> Recebido
+                      </button>
+                    )}
+                    {s.status === 'recebida' && (
+                      <button type="button" className="btn-editar" onClick={() => desfazerRecebimento(s)} disabled={salvando} title="Desfazer recebimento (volta para Aguardando recebimento)">
+                        <FiRotateCcw />
                       </button>
                     )}
                     {s.status === 'aguardando_cotacao' && (
