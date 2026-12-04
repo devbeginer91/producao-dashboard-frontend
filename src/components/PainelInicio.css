@@ -98,7 +98,7 @@
   position: relative;
   height: 180px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
   border-bottom: 1px solid var(--color-border);
@@ -141,7 +141,8 @@
 }
 .inicio-barra-atual { background: var(--color-accent); }
 .inicio-coluna:hover .inicio-barra { opacity: 0.8; }
-.inicio-grafico-eixo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; }
+.inicio-grafico-eixo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; text-align: center; }
+.inicio-legenda-curta { display: none; }
 .inicio-grafico-eixo span { font-size: 12px; color: var(--color-text-muted); display: flex; flex-direction: column; }
 .inicio-grafico-eixo small { font-size: 11px; font-variant-numeric: tabular-nums; }
 .inicio-eixo-atual { font-weight: 700; color: var(--color-text) !important; }
@@ -149,7 +150,7 @@
 /* ---- Compras ---- */
 .inicio-compras { margin-bottom: var(--space-md); }
 .inicio-btn-nova { padding: 8px 14px; font-size: 13px; }
-.inicio-compras-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm); }
+.inicio-compras-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); }
 .inicio-compras-contador {
   display: flex;
   align-items: baseline;
@@ -201,8 +202,35 @@
 
 @media (max-width: 900px) {
   .inicio-faturamento,
-  .inicio-compras-colunas { grid-template-columns: 1fr; }
-  .inicio-compras-resumo { grid-template-columns: 1fr; }
+  .inicio-compras-colunas { grid-template-columns: minmax(0, 1fr); }
+  .inicio-compras-resumo { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Celular: nada pode passar da largura da tela (senão o navegador encolhe a página inteira) */
+@media (max-width: 640px) {
+  .inicio-card { padding: var(--space-sm) var(--space-md); }
+  .inicio-valor { font-size: 24px; }
+  .inicio-grafico-area,
+  .inicio-grafico-eixo { gap: 6px; }
+  .inicio-grafico-area { height: 150px; }
+  .inicio-coluna-pct { font-size: 11px; padding: 0 1px; }
+  .inicio-grafico-eixo span { font-size: 11px; }
+  .inicio-legenda-longa { display: none; }
+  .inicio-legenda-curta { display: block; }
+  .inicio-pizza .pizza-corpo { gap: var(--space-md); }
+  .inicio-pizza .pizza-svg { width: 110px; height: 110px; }
+  .inicio-pizza .pizza-legenda { width: 100%; max-width: none; }
+  .inicio-btn-nova { width: 100%; justify-content: center; }
+  .inicio-compras-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .inicio-compras-contador { flex-direction: column; align-items: center; gap: 0; padding: 6px 4px; text-align: center; font-size: 11px; line-height: 1.2; }
+  .inicio-lista li > div { white-space: normal; }
+
+  /* Contadores (Novos/Em andamento/...): 2 por linha sem estourar */
+  .stats-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
+  .stat-card { gap: var(--space-sm); min-width: 0; }
+  .stat-icon { width: 34px; height: 34px; font-size: 16px; }
+  .stat-card-body { min-width: 0; }
+  .stat-label { font-size: 11px; overflow-wrap: anywhere; }
 }
 
 /* Meta na tela do PCP (só %) */

@@ -43,7 +43,8 @@ const GraficoMeta = ({ barras, mesAtual }) => {
         {barras.map((b) => (
           <span key={b.chave} className={b.chave === mesAtual ? 'inicio-eixo-atual' : ''}>
             {b.rotulo}
-            {b.legenda && <small>{b.legenda}</small>}
+            {b.legenda && <small className="inicio-legenda-longa">{b.legenda}</small>}
+            {(b.legendaCurta || b.legenda) && <small className="inicio-legenda-curta">{b.legendaCurta || b.legenda}</small>}
           </span>
         ))}
       </div>

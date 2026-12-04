@@ -92,6 +92,8 @@ const PainelFaturamento = () => {
       ...m, meta, pct,
       dica: `${m.rotulo}: ${formatarMoeda(valor)}${meta ? ` de ${formatarMoeda(meta)} (${formatarPct(pct)})` : ' (sem meta)'}`,
       legenda: formatarMoeda(valor).replace(/,\d{2}$/, ''),
+      // No celular cabe só a versão curta (ex.: "216 mil").
+      legendaCurta: valor >= 1000 ? `${Math.round(valor / 1000).toLocaleString('pt-BR')} mil` : formatarMoeda(valor).replace(/,\d{2}$/, ''),
     };
   });
   const temMeta = barras.some((b) => b.meta);
