@@ -48,7 +48,7 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
   };
 
   const visiveis = itens.filter(
-    (i) => (mostrarInativos || i.ativo) && correspondeBusca(busca, [i.descricao, i.codigo, i.especificacao, i.ncm, i.categoria, i.unidade])
+    (i) => (mostrarInativos || i.ativo) && correspondeBusca(busca, [i.descricao, i.codigo, i.especificacao, i.ncm, i.categoria, i.unidade, ...(i.fornecedores || []).flatMap((f) => [f.codigo, f.nome])])
   );
   const qtdInativos = itens.filter((i) => !i.ativo).length;
 
@@ -79,7 +79,7 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
         </form>
       )}
 
-      <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar por descrição, código, especificação, NCM, categoria..." />
+      <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar por descrição, código/ref do fornecedor, NCM, categoria, fornecedor..." />
       {qtdInativos > 0 && (
         <label className="compras-filtro-inativos">
           <input type="checkbox" checked={mostrarInativos} onChange={(e) => setMostrarInativos(e.target.checked)} /> Mostrar inativos ({qtdInativos})
@@ -94,12 +94,12 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
         <table className="tabela-itens">
           <thead>
             <tr>
+              <th>Cód/Ref</th>
               <th>Descrição</th>
-              <th>Código</th>
-              <th>Unidade</th>
-              <th>Categoria</th>
-              <th>NCM</th>
               <th>Último preço</th>
+              <th>Unidade</th>
+              <th>NCM</th>
+              <th>Categoria</th>
               <th>Fornecedores</th>
             </tr>
           </thead>
@@ -113,19 +113,28 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
                 onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/compras/itens/${i.id}`); }}
               >
                 <td>
+                  {/* Código interno (se tiver) e o código/referência do produto em cada fornecedor */}
+                  {i.codigo && <strong>{i.codigo}</strong>}
+                  {(i.fornecedores || []).filter((f) => f.codigo).map((f) => (
+                    <span key={`${f.nome}-${f.codigo}`} className="valores-variacao" title={f.nome}>{f.codigo}</span>
+                  ))}
+                  {!i.codigo && !(i.fornecedores || []).some((f) => f.codigo) && '—'}
+                </td>
+                <td>
                   <strong>{i.descricao}</strong> <BadgeInativo ativo={i.ativo} />
                   {i.especificacao && <span className="valores-variacao">{i.especificacao}</span>}
                 </td>
-                <td>{i.codigo || '—'}</td>
-                <td>{i.unidade || '—'}</td>
-                <td>{i.categoria || '—'}</td>
-                <td>{i.ncm || '—'}</td>
                 <td>
                   {formatarMoeda(i.ultimoPreco)}
                   {i.dataUltimaCompra && <span className="valores-variacao">{formatarData(i.dataUltimaCompra)}</span>}
                 </td>
+                <td>{i.unidade || '—'}</td>
+                <td>{i.ncm || '—'}</td>
+                <td>{i.categoria || '—'}</td>
                 <td>
-                  {i.qtdFornecedores > 0 ? i.qtdFornecedores : <span className="financeiro-sem-entrega">nenhum</span>}
+                  {(i.fornecedores || []).length > 0
+                    ? i.fornecedores.map((f) => <span key={`${f.nome}-${f.codigo}`} className="valores-variacao">{f.nome}</span>)
+                    : <span className="financeiro-sem-entrega">nenhum</span>}
                 </td>
               </tr>
             ))}
