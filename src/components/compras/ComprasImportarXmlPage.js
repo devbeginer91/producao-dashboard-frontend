@@ -8,6 +8,8 @@ import { formatarCnpj, formatarMoeda, formatarData, mensagemErro } from './compr
 // existente em vez de criar outro igual — a pessoa confere e troca se não for.
 const PONTOS_PROVAVEL = 1.25;
 const provavel = (p) => (!p.itemReconhecido && p.sugestoes?.[0]?.pontos >= PONTOS_PROVAVEL ? p.sugestoes[0] : null);
+const normalizarTexto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
 const decisaoPadrao = (p) => {
   if (p.itemReconhecido) return `item:${p.itemReconhecido.id}`;
   const quase = provavel(p);
@@ -25,6 +27,9 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
   const [arquivos, setArquivos] = useState([]);
   const [analise, setAnalise] = useState(null);
   const [escolhas, setEscolhas] = useState({}); // { chave: { nItem: valorDoSelect } }
+  // Ao ligar a um item existente com descrição diferente: { chave: { nItem: novaDescricao } }.
+  // Sem entrada = manter a descrição do cadastro (padrão).
+  const [novasDescricoes, setNovasDescricoes] = useState({});
   const [todosItens, setTodosItens] = useState([]);
   const [processando, setProcessando] = useState(false);
   const [mensagem, setMensagem] = useState('');
@@ -78,8 +83,9 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
     Object.entries(escolhas).forEach(([chave, porItem]) => {
       decisoes[chave] = {};
       Object.entries(porItem).forEach(([nItem, valor]) => {
+        const nova = novasDescricoes[chave]?.[nItem];
         decisoes[chave][nItem] = valor.startsWith('item:')
-          ? { acao: 'vincular', itemId: Number(valor.slice(5)) }
+          ? { acao: 'vincular', itemId: Number(valor.slice(5)), ...(nova && nova.trim() ? { novaDescricao: nova.trim() } : {}) }
           : { acao: valor };
       });
     });
@@ -100,6 +106,24 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
 
   const escolher = (chave, nItem, valor) =>
     setEscolhas((prev) => ({ ...prev, [chave]: { ...prev[chave], [nItem]: valor } }));
+
+  const definirNovaDescricao = (chave, nItem, texto) =>
+    setNovasDescricoes((prev) => {
+      const daNota = { ...(prev[chave] || {}) };
+      if (texto === null) delete daNota[nItem];
+      else daNota[nItem] = texto;
+      return { ...prev, [chave]: daNota };
+    });
+
+  // Descrição atual do item escolhido no select (pra comparar com a da nota).
+  const descricaoDoItem = (p, valor) => {
+    if (!valor.startsWith('item:')) return null;
+    const id = Number(valor.slice(5));
+    return todosItens.find((i) => i.id === id)?.descricao
+      || (p.itemReconhecido?.id === id ? p.itemReconhecido.descricao : null)
+      || p.sugestoes.find((x) => x.id === id)?.descricao
+      || null;
+  };
 
   const notasValidas = (analise || []).filter((n) => !n.erro && !n.jaImportada && !n.duplicadaNoEnvio);
 
@@ -206,7 +230,7 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
                                 <select
                                   className="compras-select-acao"
                                   value={valor}
-                                  onChange={(e) => escolher(n.chave, p.nItem, e.target.value)}
+                                  onChange={(e) => { escolher(n.chave, p.nItem, e.target.value); definirNovaDescricao(n.chave, p.nItem, null); }}
                                   aria-label={`O que fazer com ${p.descricao}`}
                                 >
                                   {p.itemReconhecido && (
@@ -233,6 +257,33 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
                                   </optgroup>
                                   <option value="ignorar">Ignorar este produto</option>
                                 </select>
+                                {(() => {
+                                  // Ligou a um item com descrição diferente da nota: a pessoa decide se troca.
+                                  const atual = descricaoDoItem(p, valor);
+                                  if (!atual || normalizarTexto(atual) === normalizarTexto(p.descricao)) return null;
+                                  const nova = novasDescricoes[n.chave]?.[p.nItem];
+                                  return (
+                                    <div style={{ marginTop: 6, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                      <span className="valores-variacao">No cadastro: <strong>{atual}</strong></span>
+                                      <label style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+                                        <input
+                                          type="checkbox"
+                                          checked={nova !== undefined}
+                                          onChange={(e) => definirNovaDescricao(n.chave, p.nItem, e.target.checked ? p.descricao : null)}
+                                        />
+                                        Trocar a descrição do item
+                                      </label>
+                                      {nova !== undefined && (
+                                        <input
+                                          value={nova}
+                                          onChange={(e) => definirNovaDescricao(n.chave, p.nItem, e.target.value)}
+                                          aria-label="Nova descrição do item"
+                                          style={{ padding: '4px 6px', border: '1px solid var(--color-border)', borderRadius: 4 }}
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </td>
                             </tr>
                           );
