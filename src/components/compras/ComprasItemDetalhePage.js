@@ -132,7 +132,7 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
           <label>Código de barras (EAN)</label>
           <span className="compras-somente-leitura">{item.ean || '—'}</span>
         </div>
-        <small className="compras-dica compras-campo-largo">Último preço e data são preenchidos automaticamente pela importação de XML das notas de compra.</small>
+        <small className="compras-dica compras-campo-largo">Último preço e data são preenchidos automaticamente pelos pedidos aprovados e pela importação de XML das notas de compra.</small>
         <div className="compras-campo-check">
           <label>
             <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} /> Ativo
@@ -146,14 +146,14 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
 
       <h2 className="op-detalhe-titulo secao-titulo">Histórico de preço</h2>
       {(item.historicoPrecos || []).length === 0 ? (
-        <p className="pedido-grid-empty">Sem compras registradas ainda. O histórico é preenchido pela importação de XML das notas.</p>
+        <p className="pedido-grid-empty">Sem compras registradas ainda. O histórico é preenchido pelos pedidos aprovados no comparativo e pela importação de XML das notas.</p>
       ) : (
         <table className="tabela-itens">
           <thead>
             <tr>
               <th>Data</th>
               <th>Fornecedor</th>
-              <th>NF</th>
+              <th>Origem</th>
               <th>Quantidade</th>
               <th>Valor unit.</th>
               <th>Total</th>
@@ -167,7 +167,7 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
                   {h.fornecedor || '—'}
                   {h.descricaoNaNota && <span className="valores-variacao">{h.descricaoNaNota}</span>}
                 </td>
-                <td>{h.notaNumero || '—'}</td>
+                <td>{h.notaNumero ? `NF ${h.notaNumero}` : h.pedidoCodigo ? `Pedido ${h.pedidoCodigo}` : '—'}</td>
                 <td>{h.quantidade} {h.unidade}</td>
                 <td><strong>{formatarMoeda(h.valorUnitario)}</strong></td>
                 <td>{formatarMoeda(h.valorTotal)}</td>
