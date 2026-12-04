@@ -24,7 +24,9 @@ const hoje = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const FORM_VAZIO = { itemId: '', quantidade: '', dataNecessidade: '', observacoes: '' };
+const FORM_VAZIO = { itemId: '', quantidade: '', dataNecessidade: '', observacoes: '', novoItemUnidade: '' };
+const UNIDADES = ['Peça', 'Metro', 'Kg', 'Rolo', 'Milheiro'];
+const normalizar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   const [solicitacoes, setSolicitacoes] = useState([]);
@@ -74,8 +76,8 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
   }, [parametros]);
 
   const abrirEdicao = (s) => {
-    setForm({ id: s.id, itemId: String(s.itemId), quantidade: String(s.quantidade), dataNecessidade: s.dataNecessidade, observacoes: s.observacoes || '' });
-    setBuscaItem('');
+    setForm({ id: s.id, itemId: String(s.itemId), quantidade: String(s.quantidade), dataNecessidade: s.dataNecessidade, observacoes: s.observacoes || '', novoItemUnidade: '' });
+    setBuscaItem(s.itemDescricao || '');
     setMensagem('');
     window.scrollTo(0, 0);
   };
@@ -85,13 +87,16 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
     setSalvando(true);
     setMensagem('');
     try {
-      const dados = { ...form, solicitante };
+      // Sem item escolhido da lista: o texto digitado vira item novo (o servidor cadastra).
+      const dados = { ...form, solicitante, ...(form.itemId ? {} : { novoItemDescricao: buscaItem.trim() }) };
       if (form.id) {
         await api.put(`/compras/solicitacoes/${form.id}`, dados);
         setMensagem('Solicitação atualizada.');
       } else {
-        await api.post('/compras/solicitacoes', dados);
-        setMensagem('Solicitação criada — aguardando cotação.');
+        const { data } = await api.post('/compras/solicitacoes', dados);
+        setMensagem(data.itemCriado
+          ? `Solicitação criada. O item "${data.itemDescricao}" foi cadastrado agora — falta vincular os fornecedores dele em Compras > Itens antes de mandar cotação.`
+          : 'Solicitação criada — aguardando cotação.');
       }
       setForm(null);
       carregar();
@@ -128,7 +133,19 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
     }
   };
 
-  const itensFiltrados = itens.filter((i) => correspondeBusca(buscaItem, [i.descricao, i.codigo, i.especificacao, i.categoria]));
+  // Sugestões enquanto digita: primeiro os que têm todas as palavras digitadas; depois os que
+  // têm pelo menos uma (parecidos). Até 8.
+  const palavrasDigitadas = normalizar(buscaItem).split(/[^a-z0-9,.]+/).filter((p) => p.length >= 2);
+  const sugestoesItem = palavrasDigitadas.length === 0 ? [] : itens
+    .map((i) => {
+      const texto = normalizar([i.descricao, i.codigo, i.especificacao, i.categoria, ...(i.fornecedores || []).map((f) => f.codigo)].join(' '));
+      return { i, acertos: palavrasDigitadas.filter((p) => texto.includes(p)).length };
+    })
+    .filter((x) => x.acertos > 0)
+    .sort((a, b) => b.acertos - a.acertos || a.i.descricao.localeCompare(b.i.descricao))
+    .slice(0, 8)
+    .map((x) => x.i);
+  const textoIgualAoItem = (i) => normalizar(i.descricao).trim() === normalizar(buscaItem).trim();
   const itemSelecionado = itens.find((i) => String(i.id) === String(form?.itemId));
 
   const visiveis = solicitacoes.filter(
@@ -193,41 +210,56 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
           <h2 className="compras-form-titulo">{form.id ? `Editar solicitação #${form.id}` : 'Nova solicitação de compra'}</h2>
           <div className="compras-campo-largo">
             <label htmlFor="solic-item">Item *</label>
-            {itens.length > 8 && (
-              <input
-                type="search"
-                placeholder="Filtrar itens..."
-                value={buscaItem}
-                onChange={(e) => setBuscaItem(e.target.value)}
-                aria-label="Filtrar itens"
-              />
-            )}
-            <select
+            <input
               id="solic-item"
+              type="text"
+              autoComplete="off"
+              placeholder="Digite o item (ex.: terminal fêmea 6,3) e escolha da lista ou cadastre novo"
+              value={buscaItem}
+              onChange={(e) => { setBuscaItem(e.target.value); setForm({ ...form, itemId: '' }); }}
               required
-              value={form.itemId}
-              onChange={(e) => setForm({ ...form, itemId: e.target.value })}
-            >
-              <option value="">{itens.length === 0 ? 'Nenhum item cadastrado' : 'Selecione o item...'}</option>
-              {itemSelecionado && !itensFiltrados.includes(itemSelecionado) && (
-                <option value={itemSelecionado.id}>{itemSelecionado.descricao}</option>
-              )}
-              {itensFiltrados.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.descricao}{i.codigo ? ` (${i.codigo})` : ''}{i.unidade ? ` — ${i.unidade}` : ''}
-                </option>
-              ))}
-            </select>
+            />
+            {!form.itemId && buscaItem.trim() && (
+              <ul className="compras-sugestoes-item" style={{ listStyle: 'none', margin: '4px 0 0', padding: 0, border: '1px solid var(--color-border)', borderRadius: 8, background: 'var(--color-surface)', maxHeight: 260, overflowY: 'auto' }}>
+                {sugestoesItem.map((i) => (
+                  <li key={i.id}>
+                    <button
+                      type="button"
+                      onClick={() => { setForm({ ...form, itemId: String(i.id) }); setBuscaItem(i.descricao); }}
+                      style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid var(--color-border)', padding: '8px 10px', cursor: 'pointer', fontSize: 13 }}
+                    >
+                      <strong>{i.descricao}</strong>
+                      <span className="valores-variacao">
+                        {[i.codigo && `DCA ${i.codigo}`, i.unidade, i.categoria].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {!sugestoesItem.some(textoIgualAoItem) && (
+                  <li style={{ padding: '8px 10px', fontSize: 13, background: 'var(--color-accent-light)' }}>
+                    ➕ Nenhum desses? Vai ser cadastrado como <strong>item novo</strong>: "{buscaItem.trim()}"
+                  </li>
+                )}
+              </ul>
+            )}
             {itemSelecionado && (
               <small className="compras-dica">
                 Último preço pago: {formatarMoeda(itemSelecionado.ultimoPreco)}
                 {itemSelecionado.qtdFornecedores === 0 && ' · ⚠ esse item ainda não tem fornecedor vinculado'}
               </small>
             )}
-            {itens.length === 0 && (
-              <small className="compras-dica">
-                {isAdmin ? 'Cadastre os itens em Compras > Itens.' : 'Peça ao admin pra cadastrar o item em Compras > Itens.'}
-              </small>
+            {!form.itemId && buscaItem.trim() && !sugestoesItem.some(textoIgualAoItem) && (
+              <div style={{ marginTop: 6 }}>
+                <label htmlFor="solic-unidade">Unidade do item novo</label>
+                <input
+                  id="solic-unidade"
+                  list="solic-unidades"
+                  value={form.novoItemUnidade}
+                  onChange={(e) => setForm({ ...form, novoItemUnidade: e.target.value })}
+                  placeholder="Peça, Metro, Milheiro..."
+                />
+                <datalist id="solic-unidades">{UNIDADES.map((u) => <option key={u} value={u} />)}</datalist>
+              </div>
             )}
           </div>
           <div>
