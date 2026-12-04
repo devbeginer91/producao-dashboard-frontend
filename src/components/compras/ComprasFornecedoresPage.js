@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiTruck } from 'react-icons/fi';
+import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiTruck, FiTrash2 } from 'react-icons/fi';
 import api from '../../api';
 import CampoBusca, { correspondeBusca } from '../CampoBusca';
 import { CamposFormulario, BadgeInativo, formatarCnpj, mensagemErro } from './comprasUtils';
@@ -61,6 +61,20 @@ const ComprasFornecedoresPage = ({ setSidebarOpen }) => {
       setMensagem(mensagemErro('Erro ao salvar fornecedor', error));
     } finally {
       setSalvando(false);
+    }
+  };
+
+  const excluir = async (f) => {
+    const nome = f.nomeFantasia || f.razaoSocial;
+    if (!window.confirm(`Excluir o fornecedor ${nome}? Isso não pode ser desfeito.${f.qtdItens ? ` Ele sai também dos ${f.qtdItens} item(ns) em que está vinculado.` : ''}`)) return;
+    setMensagem('');
+    try {
+      await api.delete(`/compras/fornecedores/${f.id}`);
+      if (form?.id === f.id) setForm(null);
+      setMensagem(`Fornecedor ${nome} excluído.`);
+      carregar();
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao excluir fornecedor', error));
     }
   };
 
@@ -155,6 +169,9 @@ const ComprasFornecedoresPage = ({ setSidebarOpen }) => {
                 <td>
                   <button type="button" className="btn-editar" onClick={() => { setForm({ ...VAZIO, ...f, prazoMedioEntrega: f.prazoMedioEntrega ?? '' }); window.scrollTo(0, 0); }} title="Editar">
                     <FiEdit2 />
+                  </button>
+                  <button type="button" className="btn-excluir" onClick={() => excluir(f)} title="Excluir fornecedor">
+                    <FiTrash2 />
                   </button>
                 </td>
               </tr>

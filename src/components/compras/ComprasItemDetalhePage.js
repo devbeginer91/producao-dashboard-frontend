@@ -73,6 +73,17 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
     }
   };
 
+  const excluir = async () => {
+    if (!window.confirm(`Excluir o item ${item.descricao}? Isso não pode ser desfeito: saem junto os fornecedores vinculados e o histórico de preço dele.`)) return;
+    setMensagem('');
+    try {
+      await api.delete(`/compras/itens/${id}`);
+      navigate('/compras/itens');
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao excluir item', error));
+    }
+  };
+
   if (carregando) return <p className="loading">Carregando item...</p>;
   if (!item) return <p className="erro">{mensagem || 'Item não encontrado.'}</p>;
 
@@ -112,6 +123,7 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
         </div>
         <div className="compras-form-acoes">
           <button type="submit" className="btn-submit" disabled={salvando}><FiSave /> {salvando ? 'Salvando...' : 'Salvar'}</button>
+          <button type="button" className="btn-excluir" onClick={excluir} disabled={salvando}><FiTrash2 /> Excluir item</button>
         </div>
       </form>
 
