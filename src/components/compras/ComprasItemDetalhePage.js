@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FiMenu, FiArrowLeft, FiSave, FiLink, FiTrash2, FiBox } from 'react-icons/fi';
+import { FiMenu, FiArrowLeft, FiSave, FiLink, FiTrash2, FiBox, FiEdit2, FiX } from 'react-icons/fi';
 import api from '../../api';
 import { CamposFormulario, BadgeInativo, formatarCnpj, mensagemErro, formatarMoeda, formatarData } from './comprasUtils';
 import { CAMPOS_ITEM, ITEM_VAZIO } from './ComprasItensPage';
@@ -16,6 +16,8 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
   const [todosFornecedores, setTodosFornecedores] = useState([]);
   const [fornecedorParaVincular, setFornecedorParaVincular] = useState('');
   const [codigoNoFornecedor, setCodigoNoFornecedor] = useState('');
+  // Edição do código do produto num fornecedor já vinculado: { fornecedorId, valor }
+  const [editandoCodigo, setEditandoCodigo] = useState(null);
 
   const carregar = () =>
     api.get(`/compras/itens/${id}`)
@@ -60,6 +62,17 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
       carregar();
     } catch (error) {
       setMensagem(mensagemErro('Erro ao vincular fornecedor', error));
+    }
+  };
+
+  const salvarCodigo = async () => {
+    try {
+      await api.post(`/compras/itens/${id}/fornecedores`, { fornecedorId: editandoCodigo.fornecedorId, codigoNoFornecedor: editandoCodigo.valor });
+      setEditandoCodigo(null);
+      setMensagem('');
+      carregar();
+    } catch (error) {
+      setMensagem(mensagemErro('Erro ao salvar o código do fornecedor', error));
     }
   };
 
@@ -178,7 +191,7 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
               <th>Fornecedor</th>
               <th>CNPJ</th>
               <th>E-mail</th>
-              <th>Código no fornecedor</th>
+              <th>Cód/Ref no fornecedor</th>
               <th>Prazo / Pagamento</th>
               <th></th>
             </tr>
@@ -189,7 +202,28 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
                 <td><strong>{f.nomeFantasia || f.razaoSocial}</strong> <BadgeInativo ativo={f.ativo} /></td>
                 <td>{formatarCnpj(f.cnpj) || '—'}</td>
                 <td>{f.email || <span className="financeiro-sem-entrega">sem e-mail — não receberá cotação</span>}</td>
-                <td>{f.codigoNoFornecedor || '—'}</td>
+                <td>
+                  {editandoCodigo?.fornecedorId === f.id ? (
+                    <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                      <input
+                        value={editandoCodigo.valor}
+                        onChange={(e) => setEditandoCodigo({ ...editandoCodigo, valor: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === 'Enter') salvarCodigo(); if (e.key === 'Escape') setEditandoCodigo(null); }}
+                        aria-label="Código do item nesse fornecedor"
+                        autoFocus
+                      />
+                      <button type="button" className="btn-submit" onClick={salvarCodigo} title="Salvar"><FiSave /></button>
+                      <button type="button" className="btn-editar" onClick={() => setEditandoCodigo(null)} title="Cancelar"><FiX /></button>
+                    </span>
+                  ) : (
+                    <>
+                      {f.codigoNoFornecedor || '—'}{' '}
+                      <button type="button" className="btn-codigo-desenho" onClick={() => setEditandoCodigo({ fornecedorId: f.id, valor: f.codigoNoFornecedor || '' })} title="Editar código/referência desse fornecedor">
+                        <FiEdit2 />
+                      </button>
+                    </>
+                  )}
+                </td>
                 <td>
                   {f.prazoMedioEntrega != null ? `${f.prazoMedioEntrega} dias` : '—'}
                   {f.condicaoPagamento && <span className="valores-variacao">{f.condicaoPagamento}</span>}
@@ -216,7 +250,7 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
           </select>
         </div>
         <div>
-          <label htmlFor="vincular-codigo">Código do item nesse fornecedor</label>
+          <label htmlFor="vincular-codigo">Cód/Ref do item nesse fornecedor</label>
           <input id="vincular-codigo" value={codigoNoFornecedor} onChange={(e) => setCodigoNoFornecedor(e.target.value)} />
         </div>
         <div>

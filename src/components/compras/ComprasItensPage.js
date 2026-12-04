@@ -25,6 +25,7 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
   const [mostrarInativos, setMostrarInativos] = useState(false);
   const [novo, setNovo] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const [fornecedores, setFornecedores] = useState([]);
 
   useEffect(() => {
     api.get('/compras/itens')
@@ -38,8 +39,13 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
     setSalvando(true);
     setMensagem('');
     try {
-      const { data } = await api.post('/compras/itens', novo);
-      // Abre o item recém-criado pra já vincular os fornecedores.
+      const { fornecedorId, codigoNoFornecedor, ...dadosItem } = novo;
+      const { data } = await api.post('/compras/itens', dadosItem);
+      // Já vincula o fornecedor com o código dele, se informado. Se der erro (ex.: código já
+      // usado em outro item desse fornecedor), o item fica criado e a pessoa corrige na tela dele.
+      if (fornecedorId) {
+        await api.post(`/compras/itens/${data.id}/fornecedores`, { fornecedorId: Number(fornecedorId), codigoNoFornecedor }).catch(() => {});
+      }
       navigate(`/compras/itens/${data.id}`);
     } catch (error) {
       setMensagem(mensagemErro('Erro ao cadastrar item', error));
@@ -60,7 +66,13 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
         </button>
         <h1><FiBox /> Itens de Compra</h1>
         {!novo && (
-          <button className="btn-adicionar-pedido" onClick={() => setNovo({ ...ITEM_VAZIO })}>
+          <button
+            className="btn-adicionar-pedido"
+            onClick={() => {
+              setNovo({ ...ITEM_VAZIO, fornecedorId: '', codigoNoFornecedor: '' });
+              api.get('/compras/fornecedores').then((r) => setFornecedores(r.data.filter((f) => f.ativo))).catch(() => setFornecedores([]));
+            }}
+          >
             <FiPlus /> Novo item
           </button>
         )}
@@ -72,6 +84,23 @@ const ComprasItensPage = ({ setSidebarOpen }) => {
         <form className="chicote-dados-form compras-form" onSubmit={salvar}>
           <h2 className="compras-form-titulo">Novo item</h2>
           <CamposFormulario campos={CAMPOS_ITEM} valores={novo} onChange={setNovo} />
+          <div>
+            <label htmlFor="novo-fornecedor">Fornecedor</label>
+            <select id="novo-fornecedor" value={novo.fornecedorId} onChange={(e) => setNovo({ ...novo, fornecedorId: e.target.value })}>
+              <option value="">(vincular depois)</option>
+              {fornecedores.map((f) => <option key={f.id} value={f.id}>{f.nomeFantasia || f.razaoSocial}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="novo-codigo-fornecedor">Cód/Ref no fornecedor</label>
+            <input
+              id="novo-codigo-fornecedor"
+              value={novo.codigoNoFornecedor}
+              onChange={(e) => setNovo({ ...novo, codigoNoFornecedor: e.target.value })}
+              placeholder="código do produto na nota dele"
+              disabled={!novo.fornecedorId}
+            />
+          </div>
           <div className="compras-form-acoes">
             <button type="submit" className="btn-submit" disabled={salvando}><FiSave /> {salvando ? 'Salvando...' : 'Salvar e vincular fornecedores'}</button>
             <button type="button" className="btn-editar" onClick={() => setNovo(null)}><FiX /> Cancelar</button>
