@@ -4,6 +4,8 @@ import StatsBar from './StatsBar';
 import Busca from './Busca';
 import PedidoBoard from './PedidoBoard';
 import ExecucoesAtivasPanel from './ExecucoesAtivasPanel';
+import PainelFaturamento from './PainelFaturamento';
+import PainelCompras from './PainelCompras';
 
 const DashboardPage = ({
   mensagem,
@@ -42,7 +44,11 @@ const DashboardPage = ({
       {mensagem && <p className={mensagem.includes('Erro') ? 'erro' : 'sucesso'}>{mensagem}</p>}
       {isLoading && <p className="loading">Carregando pedidos...</p>}
 
+      <PainelFaturamento />
+
       <StatsBar novos={novos} andamento={andamento} concluidosTotal={concluidosTotal} />
+
+      <PainelCompras />
 
       <ExecucoesAtivasPanel />
 
@@ -54,13 +60,15 @@ const DashboardPage = ({
         exportarPDF={exportarPDF}
       />
 
-      <PedidoBoard
-        novos={novos}
-        andamento={andamento}
-        busca={busca}
-        columnRefs={columnRefs}
-        {...boardProps}
-      />
+      <div className="board-compacto">
+        <PedidoBoard
+          novos={novos}
+          andamento={andamento}
+          busca={busca}
+          columnRefs={columnRefs}
+          {...boardProps}
+        />
+      </div>
     </>
   );
 };

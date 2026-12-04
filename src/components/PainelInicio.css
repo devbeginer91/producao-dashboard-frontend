@@ -1,0 +1,206 @@
+/* Tela principal: faturamento do mês, meta, compras e quadro compacto de pedidos. */
+
+.inicio-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.inicio-card-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.inicio-card-cabecalho h3,
+.inicio-compras h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.inicio-compras h4 { font-size: 13px; margin-bottom: 6px; color: var(--color-text-muted); }
+
+.inicio-vazio { color: var(--color-text-muted); font-size: 13px; margin: 4px 0; }
+
+.inicio-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inicio-link:hover { text-decoration: underline; }
+
+/* ---- Faturamento ---- */
+.inicio-faturamento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.inicio-card-topo { display: flex; align-items: center; gap: var(--space-md); }
+.inicio-card-topo > div { display: flex; flex-direction: column; }
+.inicio-rotulo { font-size: 13px; color: var(--color-text-muted); font-weight: 600; }
+.inicio-valor { font-size: 28px; font-weight: 800; color: var(--color-text); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.inicio-sub { font-size: 13px; color: var(--color-text-muted); }
+
+.inicio-progresso {
+  position: relative;
+  height: 10px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  overflow: visible;
+}
+.inicio-progresso-barra { height: 100%; background: var(--color-accent); border-radius: 999px; }
+.inicio-progresso-hoje {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--color-text-muted);
+  border-radius: 1px;
+}
+
+/* O PieChart do relatório, em versão menor dentro do card */
+.inicio-pizza .pizza-card { border: none; box-shadow: none; padding: 0; margin: 0; }
+.inicio-pizza .pizza-titulo { font-size: 13px; color: var(--color-text-muted); margin-bottom: var(--space-sm); }
+.inicio-pizza .pizza-svg { width: 130px; height: 130px; }
+.inicio-pizza .pizza-corpo { gap: var(--space-lg); }
+.inicio-pizza .pizza-legenda { min-width: 0; gap: 6px; }
+.inicio-pizza .pizza-legenda-item { font-size: 12px; }
+
+/* Gráfico da meta: barras = % da meta atingido no mês; linha tracejada = 100% */
+.inicio-meta-form { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.inicio-meta-form > div { display: flex; gap: 6px; }
+.inicio-meta-form input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: 6px; font-size: 14px; }
+.inicio-meta-form small { color: var(--color-text-muted); }
+
+.inicio-grafico-meta { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.inicio-grafico-area {
+  position: relative;
+  height: 180px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  align-items: end;
+  border-bottom: 1px solid var(--color-border);
+  padding-top: 18px;
+}
+.inicio-linha-meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed var(--color-text-muted);
+  pointer-events: none;
+  z-index: 1;
+}
+.inicio-linha-meta span {
+  position: absolute;
+  right: 0;
+  top: -18px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  padding: 0 4px;
+}
+.inicio-coluna {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+.inicio-coluna-pct { position: relative; z-index: 2; background: var(--color-surface); padding: 0 3px; border-radius: 3px; font-size: 12px; font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.inicio-barra {
+  width: 100%;
+  max-width: 44px;
+  background: #93b4f5;
+  border-radius: 4px 4px 0 0;
+  transition: opacity 0.15s ease;
+}
+.inicio-barra-atual { background: var(--color-accent); }
+.inicio-coluna:hover .inicio-barra { opacity: 0.8; }
+.inicio-grafico-eixo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; text-align: center; }
+.inicio-grafico-eixo span { font-size: 12px; color: var(--color-text-muted); display: flex; flex-direction: column; }
+.inicio-grafico-eixo small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.inicio-eixo-atual { font-weight: 700; color: var(--color-text) !important; }
+
+/* ---- Compras ---- */
+.inicio-compras { margin-bottom: var(--space-md); }
+.inicio-btn-nova { padding: 8px 14px; font-size: 13px; }
+.inicio-compras-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm); }
+.inicio-compras-contador {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.inicio-compras-contador strong { font-size: 20px; color: var(--color-text); }
+.inicio-compras-contador:hover { border-color: var(--color-accent); }
+.inicio-compras-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); margin-top: 4px; }
+
+.inicio-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.inicio-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.inicio-lista li > svg { color: var(--color-text-muted); flex-shrink: 0; }
+.inicio-lista li > div { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inicio-lista small { display: block; color: var(--color-text-muted); font-size: 11px; }
+.inicio-item-clicavel { cursor: pointer; }
+.inicio-item-clicavel:hover { background: var(--color-bg); }
+.inicio-item-novo { background: var(--color-accent-light); }
+.inicio-selo-nova {
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* ---- Quadro de pedidos compacto (só na tela principal) ---- */
+.board-compacto .board-column { max-height: 460px; min-height: 200px; }
+.board-compacto .column-header { padding: 8px var(--space-md); }
+.board-compacto .column-body { padding: 8px; gap: 8px; }
+.board-compacto .pedido-card { padding: 10px 12px; gap: 6px; font-size: 13px; }
+.board-compacto .pedido-card-empresa { font-size: 13px; }
+
+@media (max-width: 900px) {
+  .inicio-faturamento,
+  .inicio-compras-colunas { grid-template-columns: 1fr; }
+  .inicio-compras-resumo { grid-template-columns: 1fr; }
+}

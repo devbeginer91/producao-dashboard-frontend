@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FiMenu, FiPlus, FiSave, FiX, FiEdit2, FiSlash, FiShoppingCart, FiAlertTriangle, FiSend, FiInbox, FiBarChart2 } from 'react-icons/fi';
 import api from '../../api';
 import CampoBusca, { correspondeBusca } from '../CampoBusca';
@@ -61,6 +62,16 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
     setBuscaItem('');
     setMensagem('');
   };
+
+  // Atalho da tela principal: /compras/solicitacoes?nova=1 já abre o formulário.
+  const [parametros, setParametros] = useSearchParams();
+  useEffect(() => {
+    if (parametros.get('nova') === '1') {
+      abrirNova();
+      setParametros({}, { replace: true });
+    }
+    // eslint-disable-next-line
+  }, [parametros]);
 
   const abrirEdicao = (s) => {
     setForm({ id: s.id, itemId: String(s.itemId), quantidade: String(s.quantidade), dataNecessidade: s.dataNecessidade, observacoes: s.observacoes || '' });
