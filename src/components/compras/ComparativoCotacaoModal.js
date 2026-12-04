@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock } from 'react-icons/fi';
+import { FiBarChart2, FiX, FiEdit2, FiSave, FiMail, FiAward, FiClock, FiCheckCircle, FiRotateCcw } from 'react-icons/fi';
 import api from '../../api';
 import { formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 
@@ -36,7 +36,7 @@ const prazoTexto = (d) => (d == null ? '—' : d === 0 ? 'Pronta entrega' : `${d
 
 // Comparativo de UMA solicitação: uma linha por fornecedor que recebeu a cotação, com o que a IA
 // leu da resposta (ou o que foi corrigido à mão). Menor preço e menor prazo ficam destacados.
-const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
+const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado, isAdmin, aprovador }) => {
   const [dados, setDados] = useState(null);
   const [mensagem, setMensagem] = useState('');
   const [editando, setEditando] = useState(null);
@@ -83,6 +83,38 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
     }
   };
 
+  // Aprovar = escolher de quem comprar. A solicitação vira "Comprada".
+  const aprovar = async (l) => {
+    const valor = l.total != null ? ` — total ${formatarMoeda(l.total)}` : '';
+    if (!window.confirm(`Aprovar a compra com ${l.fornecedor}${valor}?\nA solicitação passa para "Comprada".`)) return;
+    setSalvando(true);
+    setMensagem('');
+    try {
+      await api.post(`/compras/cotacoes/${l.cotacaoId}/aprovar`, { aprovadoPor: aprovador });
+      await carregar();
+      onAlterado();
+    } catch (e) {
+      setMensagem(mensagemErro('Erro ao aprovar', e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const desfazerAprovacao = async (l) => {
+    if (!window.confirm(`Desfazer a aprovação de ${l.fornecedor}? A solicitação volta para "Cotada".`)) return;
+    setSalvando(true);
+    setMensagem('');
+    try {
+      await api.post(`/compras/cotacoes/${l.cotacaoId}/desfazer-aprovacao`);
+      await carregar();
+      onAlterado();
+    } catch (e) {
+      setMensagem(mensagemErro('Erro ao desfazer', e));
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const verEmail = (respostaId) =>
     api.get(`/compras/respostas/${respostaId}`)
       .then((r) => setEmail(r.data))
@@ -94,10 +126,12 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
   // Só a exibição muda; o total continua o mesmo.
   const preco = (v) => (mostrandoPeca ? moedaPeca(v == null ? null : v / fator) : formatarMoeda(v));
   const rotuloUnidade = mostrandoPeca ? 'peça' : s?.unidade || 'unidade';
+  const quantidadeTexto = s ? `${formatarQtd(mostrandoPeca ? s.quantidade * fator : s.quantidade)} ${rotuloUnidade}` : '';
+  const podeAprovar = isAdmin && ['em_cotacao', 'cotada'].includes(s?.status);
 
   return (
     <div className="modal-overlay" onClick={salvando ? undefined : onClose}>
-      <div className="modal-content compras-cotacao-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-content compras-cotacao-modal" style={{ width: 'min(1280px, 96vw)', maxHeight: '92vh' }} onClick={(e) => e.stopPropagation()}>
         <h2><FiBarChart2 /> Comparativo — #{solicitacao.id}</h2>
         {s && (
           <p>
@@ -125,6 +159,7 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
               <thead>
                 <tr>
                   <th>Fornecedor</th>
+                  <th>Quantidade</th>
                   <th>Preço / {rotuloUnidade}</th>
                   <th>Total (c/ impostos)</th>
                   <th>Prazo</th>
@@ -138,14 +173,24 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                   const emEdicao = editando?.cotacaoId === l.cotacaoId;
                   const semResposta = !l.respondidoEm;
                   return (
-                    <tr key={l.cotacaoId} className={semResposta || l.disponivel === false ? 'compras-linha-inativa' : ''}>
+                    <tr
+                      key={l.cotacaoId}
+                      className={semResposta || l.disponivel === false ? 'compras-linha-inativa' : ''}
+                      style={l.aprovada ? { background: 'rgba(34, 197, 94, 0.12)' } : undefined}
+                    >
                       <td>
                         <strong>{l.fornecedor}</strong>
                         <span className="valores-variacao">{l.codigo} · enviada {formatarData(l.enviadoEm)}</span>
                         {semResposta
                           ? <span className="valores-variacao">Ainda não respondeu</span>
                           : <span className="valores-variacao">Respondeu {formatarData(l.respondidoEm)}{l.editadoManualmente ? ' · corrigido à mão' : ''}</span>}
+                        {l.aprovada && (
+                          <span className="compras-status compras-status-comprada">
+                            <FiCheckCircle /> Aprovado{l.aprovadaPor ? ` por ${l.aprovadaPor}` : ''} em {formatarData(l.aprovadaEm)}
+                          </span>
+                        )}
                       </td>
+                      <td>{quantidadeTexto}</td>
                       {emEdicao ? (
                         <>
                           <td>
@@ -222,9 +267,21 @@ const ComparativoCotacaoModal = ({ solicitacao, onClose, onAlterado }) => {
                                 <FiMail />
                               </button>
                             )}
-                            <button type="button" className="btn-editar" onClick={() => abrirEdicao(l)} title="Corrigir / lançar à mão">
-                              <FiEdit2 />
-                            </button>
+                            {!l.aprovada && (
+                              <button type="button" className="btn-editar" onClick={() => abrirEdicao(l)} title="Corrigir / lançar à mão">
+                                <FiEdit2 />
+                              </button>
+                            )}
+                            {podeAprovar && l.precoUnitario != null && l.disponivel !== false && (
+                              <button type="button" className="btn-submit" onClick={() => aprovar(l)} disabled={salvando} title="Aprovar a compra com este fornecedor">
+                                <FiCheckCircle /> Aprovar
+                              </button>
+                            )}
+                            {isAdmin && l.aprovada && (
+                              <button type="button" className="btn-editar" onClick={() => desfazerAprovacao(l)} disabled={salvando} title="Desfazer a aprovação">
+                                <FiRotateCcw /> Desfazer
+                              </button>
+                            )}
                           </td>
                         </>
                       )}

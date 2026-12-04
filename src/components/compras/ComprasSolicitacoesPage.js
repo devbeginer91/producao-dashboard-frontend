@@ -342,7 +342,10 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
                     {formatarData(s.dataNecessidade)}
                     {atrasada && <span className="compras-badge-atrasada">Atrasada</span>}
                   </td>
-                  <td><span className={`compras-status ${status.classe}`}>{status.rotulo}</span></td>
+                  <td>
+                    <span className={`compras-status ${status.classe}`}>{status.rotulo}</span>
+                    {s.fornecedorAprovado && <span className="valores-variacao">{s.fornecedorAprovado}</span>}
+                  </td>
                   <td>
                     {s.solicitante || '—'}
                     <span className="valores-variacao">{formatarData(s.criadoEm)}</span>
@@ -394,6 +397,8 @@ const ComprasSolicitacoesPage = ({ setSidebarOpen, auth, isAdmin }) => {
           solicitacao={comparativoAberto}
           onClose={() => setComparativoAberto(null)}
           onAlterado={carregar}
+          isAdmin={isAdmin}
+          aprovador={solicitante}
         />
       )}
     </>
