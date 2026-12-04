@@ -15,12 +15,13 @@ const CAMPOS = [
   { nome: 'uf', label: 'UF', maxLength: 2 },
   { nome: 'condicaoPagamento', label: 'Condição de pagamento usual', placeholder: 'Ex.: 28 dias, 30/60/90', opcoes: ['À vista', '28 dias', '30 dias', '30/60', '30/60/90'] },
   { nome: 'prazoMedioEntrega', label: 'Prazo médio de entrega (dias)', tipo: 'number' },
+  { nome: 'transportadora', label: 'Empresa de frete (transportadora)', placeholder: 'Nome da transportadora', dica: 'Vai no pedido de compra enviado ao fornecedor.' },
   { nome: 'observacoes', label: 'Observações', tipo: 'textarea', largo: true },
 ];
 
 const VAZIO = {
   razaoSocial: '', nomeFantasia: '', cnpj: '', contato: '', email: '', telefone: '', cidade: '', uf: '',
-  condicaoPagamento: '', prazoMedioEntrega: '', observacoes: '', ativo: true,
+  condicaoPagamento: '', prazoMedioEntrega: '', transportadora: '', observacoes: '', ativo: true,
 };
 
 const ComprasFornecedoresPage = ({ setSidebarOpen }) => {
@@ -81,7 +82,7 @@ const ComprasFornecedoresPage = ({ setSidebarOpen }) => {
   const visiveis = fornecedores.filter(
     (f) =>
       (mostrarInativos || f.ativo) &&
-      correspondeBusca(busca, [f.razaoSocial, f.nomeFantasia, f.cnpj, formatarCnpj(f.cnpj), f.email, f.contato, f.cidade, f.uf, f.telefone, f.condicaoPagamento])
+      correspondeBusca(busca, [f.razaoSocial, f.nomeFantasia, f.cnpj, formatarCnpj(f.cnpj), f.email, f.contato, f.cidade, f.uf, f.telefone, f.condicaoPagamento, f.transportadora])
   );
   const qtdInativos = fornecedores.filter((f) => !f.ativo).length;
 
@@ -164,6 +165,7 @@ const ComprasFornecedoresPage = ({ setSidebarOpen }) => {
                 <td>
                   {f.condicaoPagamento || '—'}
                   {f.prazoMedioEntrega != null && <span className="valores-variacao">{f.prazoMedioEntrega} dias de entrega</span>}
+                  {f.transportadora && <span className="valores-variacao">Frete: {f.transportadora}</span>}
                 </td>
                 <td>{f.qtdItens}</td>
                 <td>
