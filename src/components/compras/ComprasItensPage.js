@@ -10,7 +10,7 @@ export const CAMPOS_ITEM = [
   { nome: 'descricao', label: 'Descrição', obrigatorio: true, largo: true, placeholder: 'Ex.: terminal fêmea 6,3 para cabo 2,5 mm²' },
   { nome: 'especificacao', label: 'Especificação técnica', tipo: 'textarea', largo: true, placeholder: 'Bitola, cor, material, norma...' },
   { nome: 'unidade', label: 'Unidade', opcoes: ['Peça', 'Metro', 'Kg', 'Rolo', 'Milheiro'] },
-  { nome: 'categoria', label: 'Categoria', opcoes: ['Terminal', 'Cabo', 'Conector', 'Fita', 'Embalagem'] },
+  { nome: 'categoria', label: 'Categoria', opcoes: ['Terminal', 'Conector', 'Cabo', 'Outros'] },
   { nome: 'ncm', label: 'NCM', placeholder: '0000.00.00', dica: 'Vem na nota fiscal. Ajuda a achar itens parecidos.' },
 ];
 

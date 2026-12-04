@@ -115,6 +115,10 @@ const ComprasItemDetalhePage = ({ setSidebarOpen }) => {
           <label>Data da última compra</label>
           <span className="compras-somente-leitura">{formatarData(item.dataUltimaCompra)}</span>
         </div>
+        <div>
+          <label>Código de barras (EAN)</label>
+          <span className="compras-somente-leitura">{item.ean || '—'}</span>
+        </div>
         <small className="compras-dica compras-campo-largo">Último preço e data são preenchidos automaticamente pela importação de XML das notas de compra.</small>
         <div className="compras-campo-check">
           <label>

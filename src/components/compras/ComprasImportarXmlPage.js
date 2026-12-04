@@ -4,7 +4,15 @@ import api from '../../api';
 import { formatarCnpj, formatarMoeda, formatarData, mensagemErro } from './comprasUtils';
 
 // Valor do <select> de cada produto: "item:<id>" (vincular), "criar" ou "ignorar".
-const decisaoPadrao = (p) => (p.itemReconhecido ? `item:${p.itemReconhecido.id}` : 'criar');
+// Sugestão "quase certa" (mesmo NCM e descrição bem parecida): já vem marcada pra ligar ao item
+// existente em vez de criar outro igual — a pessoa confere e troca se não for.
+const PONTOS_PROVAVEL = 1.25;
+const provavel = (p) => (!p.itemReconhecido && p.sugestoes?.[0]?.pontos >= PONTOS_PROVAVEL ? p.sugestoes[0] : null);
+const decisaoPadrao = (p) => {
+  if (p.itemReconhecido) return `item:${p.itemReconhecido.id}`;
+  const quase = provavel(p);
+  return quase ? `item:${quase.id}` : 'criar';
+};
 
 const montarFormData = (arquivos, decisoes) => {
   const fd = new FormData();
@@ -202,13 +210,17 @@ const ComprasImportarXmlPage = ({ setSidebarOpen }) => {
                                   aria-label={`O que fazer com ${p.descricao}`}
                                 >
                                   {p.itemReconhecido && (
-                                    <option value={`item:${p.itemReconhecido.id}`}>✓ Já é: {p.itemReconhecido.descricao}</option>
+                                    <option value={`item:${p.itemReconhecido.id}`}>
+                                      ✓ Já é: {p.itemReconhecido.descricao}{p.itemReconhecido.por === 'ean' ? ' (mesmo código de barras)' : ''}
+                                    </option>
                                   )}
                                   <option value="criar">+ Criar item novo</option>
                                   {p.sugestoes.length > 0 && (
                                     <optgroup label="Parecidos (ligar a este item)">
                                       {p.sugestoes.map((s) => (
-                                        <option key={s.id} value={`item:${s.id}`}>{s.descricao}{s.codigo ? ` (${s.codigo})` : ''}</option>
+                                        <option key={s.id} value={`item:${s.id}`}>
+                                          {provavel(p)?.id === s.id ? '≈ Provável: ' : ''}{s.descricao}{s.codigo ? ` (${s.codigo})` : ''}
+                                        </option>
                                       ))}
                                     </optgroup>
                                   )}
